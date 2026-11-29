@@ -13,6 +13,13 @@ fi
 
 cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}" || exit 0
 
+# Only check when something that affects the output has changed since the last
+# commit. Planning and profiling turns don't touch these, and the committed state
+# was already checked before it was committed. Untracked files count as changes.
+if [ -z "$(git status --porcelain -- dbt_project data run.py 2>/dev/null)" ]; then
+  exit 0
+fi
+
 # Use the project's virtual environment if there is one.
 if [ -x .venv/bin/python ]; then
   PY=.venv/bin/python
