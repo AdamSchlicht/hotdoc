@@ -17,12 +17,14 @@ valid_timezones as (
 
 -- Every "latest" below uses the same order: occurred_at, then ingested_at, then
 -- event_id. Ordering by ingested_at first would let a late-arriving old event win.
+-- Nulls (unparseable times) sort last, so they never beat a real time.
 final_appointment as (
     select booking_id, clinic_id, appointment_start as appointment_start_at
     from events
     where event_type in ('booked', 'rescheduled')
     qualify row_number() over (
-        partition by booking_id order by occurred_at desc, ingested_at desc, event_id desc
+        partition by booking_id
+        order by occurred_at desc nulls last, ingested_at desc nulls last, event_id desc
     ) = 1
 ),
 
@@ -31,7 +33,8 @@ final_outcome as (
     from events
     where event_type in ('cancelled', 'arrived', 'no_show')
     qualify row_number() over (
-        partition by booking_id order by occurred_at desc, ingested_at desc, event_id desc
+        partition by booking_id
+        order by occurred_at desc nulls last, ingested_at desc nulls last, event_id desc
     ) = 1
 ),
 
@@ -40,20 +43,21 @@ latest_event as (
     select booking_id, clinic_id
     from events
     qualify row_number() over (
-        partition by booking_id order by occurred_at desc, ingested_at desc, event_id desc
+        partition by booking_id
+        order by occurred_at desc nulls last, ingested_at desc nulls last, event_id desc
     ) = 1
 ),
 
 first_made as (
-    -- With no booked event, the earliest known event is a lower bound on when
-    -- the booking was made.
+    -- With no booked event that has a usable time, the earliest known event is a
+    -- lower bound on when the booking was made. min() skips unparseable (null) times.
     select
         booking_id,
         coalesce(
             min(occurred_at) filter (where event_type = 'booked'),
             min(occurred_at)
         ) as first_made_at,
-        count(*) filter (where event_type = 'booked') = 0 as has_no_booked_event
+        count(occurred_at) filter (where event_type = 'booked') = 0 as has_no_booked_time
     from events
     group by booking_id
 ),
@@ -70,7 +74,7 @@ bookings as (
         end as clinic_id,
         final_appointment.appointment_start_at,
         first_made.first_made_at,
-        first_made.has_no_booked_event,
+        first_made.has_no_booked_time,
         final_outcome.outcome
     from first_made
     left join final_appointment on final_appointment.booking_id = first_made.booking_id
@@ -96,9 +100,13 @@ select
     outcome,
     -- Elapsed time on the UTC timestamps, so a DST change doesn't add or remove an hour.
     (epoch(appointment_start_at) - epoch(first_made_at)) / 86400.0 as lead_time_days,
-    has_no_booked_event and appointment_start_at is not null as is_lead_time_approximated,
+    has_no_booked_time
+        and appointment_start_at is not null
+        and first_made_at is not null as is_lead_time_approximated,
     case
         when appointment_start_at is null then 'no_appointment_time'
         when timezone is null then 'unknown_timezone'
+        -- A null lead time could leave a day's average blank, which check_output.py rejects.
+        when first_made_at is null then 'no_first_made_time'
     end as exclusion_reason
 from with_timezone

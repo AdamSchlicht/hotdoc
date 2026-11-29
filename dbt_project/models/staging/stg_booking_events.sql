@@ -16,9 +16,11 @@ typed as (
         end                                      as clinic_id,
         -- A variant spelling would otherwise drop out of every count.
         lower(trim(cast(event_type as varchar))) as event_type,
-        cast(occurred_at as timestamptz)         as occurred_at,
-        cast(ingested_at as timestamptz)         as ingested_at,
-        cast(appointment_start as timestamptz)   as appointment_start
+        -- try_cast: an unparseable timestamp becomes null instead of failing the
+        -- build. warn_unparseable_timestamps counts them from the raw source.
+        try_cast(occurred_at as timestamptz)       as occurred_at,
+        try_cast(ingested_at as timestamptz)       as ingested_at,
+        try_cast(appointment_start as timestamptz) as appointment_start
     from source
 ),
 
@@ -30,7 +32,7 @@ deduplicated as (
     from typed
     qualify row_number() over (
         partition by booking_id, event_type, occurred_at, appointment_start
-        order by ingested_at, event_id
+        order by ingested_at nulls last, event_id
     ) = 1
 )
 

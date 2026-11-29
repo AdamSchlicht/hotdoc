@@ -13,6 +13,8 @@ typed as (
         -- An empty timezone means the same as a missing one.
         nullif(trim(cast(timezone as varchar)), '') as timezone
     from source
+    -- A row with no clinic_id can't match any booking.
+    where trim(cast(clinic_id as varchar)) <> ''
 ),
 
 deduplicated as (

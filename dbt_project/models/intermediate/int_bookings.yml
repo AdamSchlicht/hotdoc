@@ -309,4 +309,4 @@ unit_tests:
     expect:
       rows:
         - {booking_id: b25, appointment_start_at: "2026-03-10 02:00:00+00", first_made_at: null, lead_time_days: null, is_lead_time_approximated: false, exclusion_reason: no_first_made_time}
-        - {booking_id: b26, first_made_at: null, lead_time_days: null, is_lead_time_approximated: false, exclusion_reason: unknown_timezone}
+        - {booking_id: b26, appointment_start_at: "2026-03-10 02:00:00+00", first_made_at: null, lead_time_days: null, is_lead_time_approximated: false, exclusion_reason: unknown_timezone}
