@@ -13,10 +13,26 @@ fi
 
 cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}" || exit 0
 
-# Only check when something that affects the output has changed since the last
-# commit. Planning and profiling turns don't touch these, and the committed state
-# was already checked before it was committed. Untracked files count as changes.
-if [ -z "$(git status --porcelain -- dbt_project data run.py 2>/dev/null)" ]; then
+# Skip the checks only when the inputs are exactly as they were at the last
+# green run. The fingerprint covers what's committed, uncommitted edits and
+# untracked files in the paths that affect the output. That way a red commit
+# (for example tests committed ahead of their model) is still checked, and
+# commits that touch only docs don't trigger a rebuild.
+WATCHED="dbt_project data run.py check_output.py requirements.txt"
+LAST_GREEN=logs/verify-hook-last-green
+
+fingerprint() {
+  {
+    git ls-tree -r HEAD -- $WATCHED
+    git diff HEAD -- $WATCHED
+    git ls-files --others --exclude-standard -- $WATCHED | while IFS= read -r f; do
+      echo "$f $(git hash-object "$f")"
+    done
+  } | git hash-object --stdin
+}
+
+CURRENT=$(fingerprint 2>/dev/null)
+if [ -n "$CURRENT" ] && [ -f "$LAST_GREEN" ] && [ "$(cat "$LAST_GREEN")" = "$CURRENT" ]; then
   exit 0
 fi
 
@@ -46,4 +62,6 @@ if ! "$PY" check_output.py > "$CHECK_LOG" 2>&1; then
   exit 2
 fi
 
+# Record this state as green so later turns that change nothing can skip.
+[ -n "$CURRENT" ] && echo "$CURRENT" > "$LAST_GREEN"
 exit 0
