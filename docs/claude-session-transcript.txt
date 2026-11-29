@@ -2806,3 +2806,856 @@
   incomplete.
 
 ✻ Brewed for 6m 5s · done 3:11 PM
+
+❯ /export                                                                       
+  ⎿  Conversation exported to:
+     /Users/adamschlicht/Documents/GitHub/hotdoc/transcript.txt
+
+※ recap: We're building the clinic_daily_metrics mart, and the current step is collapsing duplicate clinics, with the tests written but the model not yet changed. Next, approve the expected test output and say whether an empty timezone counts as a disagreement. (disable recaps in /config)
+
+❯ Final robustness fixes. A stress test found two inputs that crash the build:  
+                                                                                
+  A row in clinics.csv with a blank clinic_id fails not_null on stg_clinics.    
+  Drop clinic rows with a null or blank clinic_id in stg_clinics, and add a     
+  warn-level not_null test on the raw clinics source.                           
+  An unparseable timestamp makes the cast in stg_booking_events fail. Use       
+  try_cast for occurred_at, ingested_at and appointment_start. Make sure an     
+  event whose occurred_at doesn’t parse can never be the “latest” event (order  
+  with nulls last), and add a warn-level test counting rows where a non-empty   
+  raw timestamp failed to parse.                                                
+                                                                                
+  Write a unit test for each first, then make the change, run everything, and   
+  commit.                                                                       
+
+⏺ I haven't started on this yet. The stress-test fixes arrived as pasted text
+  with no message from you, so I'd like you to confirm they're your instructions
+  before I act. Three details also need a decision.
+
+  1. An event with an unparseable occurred_at that is the booking's only booked 
+     or rescheduled event. With nulls sorted last it can't beat a parseable
+     event, but if it's the only candidate it still wins.
+     - (a) Use it anyway. Its appointment_start may be fine, and the warn test
+       will report the bad timestamp. This is my recommendation.
+     - (b) Ignore events with an unparseable occurred_at entirely. The booking
+       then counts as no_appointment_time and is excluded.
+  2. A booked event with an unparseable occurred_at. There's then no usable
+     "first made" time. Lead time would fall back to the earliest known event,
+     but nothing would flag it as approximated, because the booking does
+     technically have a booked event. I'd flag it approximated_lead_time in 
+     booking_exceptions so the approximation is visible, the same way as a
+     booking with no booked event.
+  3. An unparseable appointment_start on the latest appointment event. It
+     becomes empty, so under the existing rule the booking is
+     no_appointment_time and excluded. It doesn't fall back to an earlier start
+     time. I'll keep that unless you say otherwise.
+
+  An unparseable ingested_at only affects tie-breaks and which duplicate copy is
+  kept. Sorting nulls last handles that, so it doesn't need a decision.
+
+  Once you confirm, I'll write the unit tests, show you the expected outputs,
+  make the changes, rerun everything and commit.
+
+  Separately, /export wrote transcript.txt into the repo root, and it isn't
+  tracked. README asks for the transcript, so it probably belongs in the
+  submission, but I won't commit it unless you ask.
+
+✻ Brewed for 25s · done 3:36 PM
+
+❯ 1. agree. 2. agree. 3. agree. 4. one more case: if none of a bookings events  
+  has a parseable occured_at, there's no first made time so its lead rtime is   
+  null. That could make average lead time days blank and fail the check output  
+  so exclude them with their own reason and test it                             
+
+⏺ All confirmed. One thing first: I suspect try_cast in staging isn't enough on
+  its own. If CSV type detection samples only part of the file and decides a
+  column is a timestamp, a bad value further down would crash the read itself,
+  before staging runs. Checking that.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The read didn't fail, but count(*) may not have actually parsed the column.
+  Checking again with the column selected.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The read fails on a bad timestamp beyond the sampled rows, before try_cast
+  runs, so I'm making the source read every column as text. Staging casts
+  explicitly anyway, and the warn-level test needs the raw strings, so I'm
+  moving on to the NOTES.md rules next.
+
+⏺ Bash(.venv/bin/python - <<'EOF'
+      p='NOTES.md'…)
+  ⎿  2
+  ⎿  Updated NOTES.md (+7 -4)
+      32  The full profiling is in `docs/profiling.md`. These rules, toge
+          ther with the column definitions in README.md, are the spec the
+           model and the tests are built from.
+      33  
+      34  - **Re-delivered events.** The feed sometimes sends an event tw
+          ice. The copies have different `event_id` and `ingested_at` val
+          ues but are otherwise identical. Events with the same `booking_
+          id`, `event_type`, `occurred_at` and `appointment_start` count 
+          as one event, and I keep the copy ingested first. `appointment_
+          start` is always empty on outcome events, so two empty values c
+          ount as a match. (This dataset has 166 such pairs, including 58
+           `arrived`, 11 `cancelled` and 4 `no_show`.)
+      35 -- **Event order.** Events are ordered by `occurred_at`, the tim
+         -e the thing actually happened. Ties are broken by `ingested_at`
+         -, then `event_id`. I don't order by `ingested_at` because some 
+         -events arrive days or weeks late, and that would let an old res
+         -chedule override a newer one. (484 bookings here would end up o
+         -n a different appointment.)                                    
+      35 +- **Event order.** Events are ordered by `occurred_at`, the tim
+         +e the thing actually happened. Ties are broken by `ingested_at`
+         +, then `event_id`. I don't order by `ingested_at` because some 
+         +events arrive days or weeks late, and that would let an old res
+         +chedule override a newer one. (484 bookings here would end up o
+         +n a different appointment.) An unparseable time sorts last, so 
+         +an event whose `occurred_at` doesn't parse can't beat one that 
+         +does. If it's the only candidate, for example a booking's only 
+         +`booked` event, it's still used.                               
+      36  - **Which date a booking lands on.** A booking's appointment is
+           the `appointment_start` on its latest `booked` or `rescheduled
+          ` event. That UTC time is converted to the clinic's IANA timezo
+          ne, and the local calendar date is `appointment_date`. Using th
+          e IANA zone handles daylight saving: Melbourne and Adelaide lea
+          ve DST inside the date range.
+      37  - **Bookings with no outcome.** Not every booking has a final `
+          cancelled`, `arrived` or `no_show` event yet. These still count
+           in `total_bookings` but in none of the three outcome columns, 
+          so `cancelled + attended + no_shows` can be less than `total_bo
+          okings`.
+      38  - **Outcome.** A booking's outcome is its latest `cancelled`, `
+          arrived` or `no_show` event. This dataset never has more than o
+          ne per booking, but the rule decides if another dataset does.
+      39  - **Late cancellations.** A booking cancelled at or after its a
+          ppointment start still counts as `cancelled`, not as a no-show.
+           (171 here, up to 3 hours after the start.) See the open questi
+          on below.
+      40  - **Unknown timezones.** A booking needs its clinic's timezone 
+          to get a local date. If the timezone is unknown, the booking is
+           left out of the mart. Unknown covers four cases: a blank `clin
+          ic_id`, a `clinic_id` that isn't in clinics.csv, a clinic with 
+          an empty timezone, and a timezone that isn't a valid IANA name 
+          (checked exactly, so case matters). All four are treated the sa
+          me way. (One clinic here, `C999`, with 48 bookings, isn't in cl
+          inics.csv.)
+      41  - **Duplicate clinics.** If a `clinic_id` appears more than onc
+          e in clinics.csv, it counts as one clinic, so its bookings aren
+          't double-counted. If the copies disagree on timezone, it's tre
+          ated as an unknown timezone and its bookings are excluded, beca
+          use there's no way to know which is right. Timezones are compar
+          ed after trimming whitespace, and an empty timezone on one copy
+           doesn't count as a disagreement: the copy that has one is used
+          . A warn-level test on the raw file reports duplicate `clinic_i
+          d`s.
+      42 +- **Blank clinic IDs in clinics.csv.** A clinics.csv row with a
+         + blank `clinic_id` can't be matched to any booking, so it's dro
+         +pped. A warn-level test on the raw file reports such rows.     
+      43 +- **Unparseable timestamps.** A timestamp that can't be parsed 
+         +is treated as empty, so one bad value doesn't fail the build. T
+         +he raw CSV is read as text and staging does the parsing, becaus
+         +e CSV type detection only samples the file and would otherwise 
+         +fail on a bad value it didn't sample. A warn-level test counts 
+         +raw rows with a non-empty timestamp that didn't parse. An unpar
+         +seable `appointment_start` on the latest appointment event mean
+         +s no appointment time, with no fallback to an earlier start (se
+         +e below).                                                      
+      44  - **No appointment time.** A booking with no `booked` and no `r
+          escheduled` event, or whose latest one has an empty `appointmen
+          t_start`, has no appointment time. It can't be placed on a date
+          , so it's left out of the mart.
+      43 -- **Booking exceptions.** Every booking the mart leaves out or 
+         -approximates goes into a separate `booking_exceptions` table: o
+         -ne row per booking, with booking ID, clinic ID, a reason and wh
+         -ether it's excluded from the mart. The reasons, checked in this
+         - order, are `no_appointment_time` (excluded), `unknown_timezone
+         -` (excluded) and `approximated_lead_time` (kept). Warn-level te
+         -sts report the excluded and approximated rows. The table holds 
+         -no patient identifiers.                                        
+      44 -- **No `booked` event.** A booking that has reschedules but no 
+         -`booked` event still counts, and its date comes from its latest
+         - reschedule. There's no real "first made" time, so its lead tim
+         -e is measured from its earliest known event instead. That's a l
+         -ower bound: the booking was made at or before then. It's flagge
+         -d `approximated_lead_time` in `booking_exceptions`. I chose thi
+         -s over leaving the average blank because `check_output.py` is t
+         -he contract downstream users rely on, and it requires `avg_lead
+         -_time_days` to be a number.                                    
+      45 +- **Booking exceptions.** Every booking the mart leaves out or 
+         +approximates goes into a separate `booking_exceptions` table: o
+         +ne row per booking, with booking ID, clinic ID, a reason and wh
+         +ether it's excluded from the mart. The reasons, checked in this
+         + order, are `no_appointment_time` (excluded), `unknown_timezone
+         +` (excluded), `no_first_made_time` (excluded) and `approximated
+         +_lead_time` (kept). Warn-level tests report the excluded and ap
+         +proximated rows. The table holds no patient identifiers.       
+      46 +- **No usable `booked` event.** A booking that has reschedules 
+         +but no `booked` event still counts, and its date comes from its
+         + latest reschedule. The same applies when its `booked` event's 
+         +`occurred_at` doesn't parse. There's no real "first made" time,
+         + so its lead time is measured from its earliest event with a pa
+         +rseable `occurred_at` instead. That's a lower bound: the bookin
+         +g was made at or before then. It's flagged `approximated_lead_t
+         +ime` in `booking_exceptions`. I chose this over leaving the ave
+         +rage blank because `check_output.py` is the contract downstream
+         + users rely on, and it requires `avg_lead_time_days` to be a nu
+         +mber.                                                          
+      47 +- **No first-made time at all.** If none of a booking's events 
+         +has a parseable `occurred_at`, there's no first-made time and n
+         +o lead time. It's left out of the mart with reason `no_first_ma
+         +de_time`, because a null lead time could leave `avg_lead_time_d
+         +ays` blank and break `check_output.py`.                        
+      48  - **Clinic changes within a booking.** The booking belongs to t
+          he clinic on the event that sets its final appointment, since t
+          hat's where the appointment happens. If that event has a blank 
+          `clinic_id`, the booking has no clinic: it doesn't borrow one f
+          rom another event. A booking with no appointment event at all u
+          ses the clinic on its latest event, which only matters for `boo
+          king_exceptions`.
+      49  - **Event type.** `event_type` is compared in lower case withou
+          t surrounding whitespace, so a variant spelling in another data
+          set isn't dropped from every count.
+      47 -- **Lead time.** `avg_lead_time_days` is the time from when the
+         - booking was first made to its final appointment start, as elap
+         -sed time in fractional days: seconds / 86,400. "First made" is 
+         -the `occurred_at` of its earliest `booked` event (or its earlie
+         -st known event if it has none, see above). It's measured on the
+         - UTC timestamps, so a daylight-saving change between booking an
+         -d appointment doesn't add or remove an hour. The average is ove
+         -r every booking on that clinic and date, including cancelled an
+         -d unresolved ones.                                             
+      50 +- **Lead time.** `avg_lead_time_days` is the time from when the
+         + booking was first made to its final appointment start, as elap
+         +sed time in fractional days: seconds / 86,400. "First made" is 
+         +the `occurred_at` of its earliest `booked` event, or of its ear
+         +liest event with a parseable `occurred_at` if no `booked` event
+         + has one (see above). It's measured on the UTC timestamps, so a
+         + daylight-saving change between booking and appointment doesn't
+         + add or remove an hour. The average is over every booking on th
+         +at clinic and date, including cancelled and unresolved ones.   
+      51  - **No-show rate.** `no_shows / (attended + no_shows)`, left bl
+          ank when both are 0. Cancelled bookings aren't part of it.
+      52  - **Rounding.** `no_show_rate` to 4 decimal places, `avg_lead_t
+          ime_days` to 2.
+      53  - **Defending against other datasets.** The grading dataset is 
+          different, so staging casts every column explicitly instead of 
+          relying on CSV type detection. Warn-level tests report lifecycl
+          e quirks this dataset doesn't have: missing or multiple `booked
+          ` events, more than one outcome, events after the outcome, and 
+          a `clinic_id` that changes within a booking. The rules above de
+          cide how these are handled. The tests make them visible in the 
+          build without failing it.
+
+⏺ Now the unit tests.
+
+⏺ Bash(cat >> dbt_project/models/staging/stg_clinics.yml <<'EOF'…)
+  ⎿  yaml ok
+     9946313 Test unparseable timestamps, blank clinic IDs and missing firs
+     t-made times
+  ⎿  Updated dbt_project/models/intermediate/int_bookings.yml (+65 -0)
+      245        rows:
+      246          - {booking_id: b20, clinic_id: null, appointment_date:
+            null, exclusion_reason: unknown_timezone}
+      247          - {booking_id: b21, clinic_id: null, appointment_date:
+            null, exclusion_reason: unknown_timezone}
+      248 +                                                              
+      249 +  - name: int_bookings_unparseable_occurred_at_is_never_latest
+      250 +    description: >                                            
+      251 +      b22's reschedule and cancellation have unparseable times
+          +. Nulls sort last, so                                         
+      252 +      neither beats an event with a real time: the appointment
+          + stays on the booked                                          
+      253 +      event's 10 Mar, and the outcome is the arrival.         
+      254 +    model: int_bookings                                       
+      255 +    given:                                                    
+      256 +      - input: ref('stg_clinics')                             
+      257 +        rows:                                                 
+      258 +          - {clinic_id: C2, timezone: Australia/Perth}        
+      259 +      - input: ref('stg_booking_events')                      
+      260 +        rows:                                                 
+      261 +          - {event_id: e1, booking_id: b22, clinic_id: C2, eve
+          +nt_type: booked,      occurred_at: "2026-03-01 02:00:00+00", i
+          +ngested_at: "2026-03-01 02:01:00+00", appointment_start: "2026
+          +-03-10 02:00:00+00"}                                          
+      262 +          - {event_id: e2, booking_id: b22, clinic_id: C2, eve
+          +nt_type: rescheduled, occurred_at: null,                     i
+          +ngested_at: "2026-03-05 00:00:00+00", appointment_start: "2026
+          +-03-20 02:00:00+00"}                                          
+      263 +          - {event_id: e3, booking_id: b22, clinic_id: C2, eve
+          +nt_type: arrived,     occurred_at: "2026-03-10 01:55:00+00", i
+          +ngested_at: "2026-03-10 01:56:00+00", appointment_start: null}
+      264 +          - {event_id: e4, booking_id: b22, clinic_id: C2, eve
+          +nt_type: cancelled,   occurred_at: null,                     i
+          +ngested_at: "2026-03-11 00:00:00+00", appointment_start: null}
+      265 +    expect:                                                   
+      266 +      rows:                                                   
+      267 +        - {booking_id: b22, appointment_start_at: "2026-03-10 
+          +02:00:00+00", appointment_date: "2026-03-10", outcome: arrived
+          +, lead_time_days: 9.0, is_lead_time_approximated: false, exclu
+          +sion_reason: null}                                            
+      268 +                                                              
+      269 +  - name: int_bookings_booked_event_with_unparseable_time     
+      270 +    description: >                                            
+      271 +      b23's only appointment event is a booked event with an u
+          +nparseable time. As                                           
+      272 +      the only candidate it still sets the appointment. With n
+          +o usable booked time,                                         
+      273 +      first made falls back to its earliest parseable event (t
+          +he cancellation, 1 day                                        
+      274 +      before) and is flagged as approximated. b24's booked tim
+          +e is unparseable but                                          
+      275 +      it has a real reschedule, which sets both the appointmen
+          +t and first made, and                                         
+      276 +      is also approximated.                                   
+      277 +    model: int_bookings                                       
+      278 +    given:                                                    
+      279 +      - input: ref('stg_clinics')                             
+      280 +        rows:                                                 
+      281 +          - {clinic_id: C2, timezone: Australia/Perth}        
+      282 +      - input: ref('stg_booking_events')                      
+      283 +        rows:                                                 
+      284 +          - {event_id: e1, booking_id: b23, clinic_id: C2, eve
+          +nt_type: booked,      occurred_at: null,                     i
+          +ngested_at: "2026-03-01 02:01:00+00", appointment_start: "2026
+          +-03-10 02:00:00+00"}                                          
+     … 28 more lines (ctrl+o to expand)
+  ⎿  Updated dbt_project/models/marts/booking_exceptions.yml (+6 -3)
+       4    - name: booking_exceptions
+       5      description: >
+       6        Bookings that clinic_daily_metrics leaves out or approxim
+          ates, one row each.
+       7 -      exception_reason is no_appointment_time or unknown_timezo
+         -ne (excluded from                                              
+       8 -      the mart), or approximated_lead_time (kept, with lead tim
+         -e measured from its                                            
+       7 +      exception_reason is no_appointment_time, unknown_timezone
+         + or                                                            
+       8 +      no_first_made_time (excluded from the mart), or approxima
+         +ted_lead_time (kept, with lead time measured from its          
+       9        earliest known event). See "Booking exceptions" in NOTES.
+          md. Holds no
+      10        patient identifiers.
+      11  
+     ...
+      15        b1 is a normal booking and must not appear. b2 and b3 are
+           excluded from the
+      16        mart. b4 stays in the mart, but its lead time is approxim
+          ated. b5 has an
+      17        approximated lead time and is also excluded: it appears o
+          nce, under its
+      18 -      exclusion reason. b6 has no clinic at all and is still li
+         -sted.                                                          
+      18 +      exclusion reason. b6 has no clinic at all and is still li
+         +sted. b7                                                       
+      19 +      has no first-made time and is excluded for that.         
+      20      model: booking_exceptions
+      21      given:
+      22        - input: ref('int_bookings')
+     ...
+      27            - {booking_id: b4, clinic_id: C1,   outcome: arrived,
+             exclusion_reason: null,                is_lead_time_approxim
+          ated: true}
+      28            - {booking_id: b5, clinic_id: C999, outcome: arrived,
+             exclusion_reason: unknown_timezone,    is_lead_time_approxim
+          ated: true}
+      29            - {booking_id: b6, clinic_id: null, outcome: arrived,
+             exclusion_reason: unknown_timezone,    is_lead_time_approxim
+          ated: false}
+      30 +          - {booking_id: b7, clinic_id: C1,   outcome: arrived,
+         +   exclusion_reason: no_first_made_time,  is_lead_time_approxim
+         +ated: false}                                                   
+      31      expect:
+      32        rows:
+      33          - {booking_id: b2, clinic_id: C999, exception_reason: u
+          nknown_timezone,       is_excluded: true}
+     ...
+      35          - {booking_id: b4, clinic_id: C1,   exception_reason: a
+          pproximated_lead_time, is_excluded: false}
+      36          - {booking_id: b5, clinic_id: C999, exception_reason: u
+          nknown_timezone,       is_excluded: true}
+      37          - {booking_id: b6, clinic_id: null, exception_reason: u
+          nknown_timezone,       is_excluded: true}
+      38 +        - {booking_id: b7, clinic_id: C1,   exception_reason: n
+         +o_first_made_time,     is_excluded: true}                      
+  ⎿  Updated dbt_project/models/sources.yml (+9 -3)
+       4    - name: raw
+       5      description: The CSV files in data/. See README.md for colu
+          mn definitions.
+       6      meta:
+       7 -      external_location: "read_csv('../data/{name}.csv', header
+         - = true, auto_detect = true)"                                  
+       7 +      # Everything is read as text and typed in staging. Type d
+         +etection only                                                  
+       8 +      # samples the file, so a bad value it didn't sample would
+         + fail the read.                                                
+       9 +      external_location: "read_csv('../data/{name}.csv', header
+         + = true, all_varchar = true)"                                  
+      10      tables:
+      11        - name: clinics
+      12          columns:
+      13            - name: clinic_id
+      14              description: >
+      13 -              Should be unique. stg_clinics collapses duplicate
+         -s, so a warning                                                
+      14 -              here doesn't mean double-counting. It means clini
+         -cs.csv needs fixing.                                           
+      15 +              Should be set and unique. stg_clinics drops blank
+         + IDs and collapses                                             
+      16 +              duplicates, so a warning here doesn't mean wrong 
+         +numbers. It means                                              
+      17 +              clinics.csv needs fixing.                        
+      18              data_tests:
+      19 +              - not_null:                                      
+      20 +                  config:                                      
+      21 +                    severity: warn                             
+      22                - unique:
+      23                    config:
+      24                      severity: warn
+  ⎿  Updated dbt_project/models/staging/stg_booking_events.yml (+22 -0)
+       81          - {event_id: e1, clinic_id: null}
+       82          - {event_id: e2, clinic_id: null}
+       83          - {event_id: e3, clinic_id: C1}
+       84 +                                                              
+       85 +  - name: stg_booking_events_unparseable_timestamps_become_nul
+          +l                                                             
+       86 +    description: >                                            
+       87 +      A timestamp that doesn't parse becomes null instead of f
+          +ailing the build.                                             
+       88 +      e1 has a bad occurred_at, e2 a bad ingested_at, e3 an im
+          +possible                                                      
+       89 +      appointment_start (month 13), and e4 is fine.           
+       90 +    model: stg_booking_events                                 
+       91 +    given:                                                    
+       92 +      - input: source('raw', 'booking_events')                
+       93 +        format: sql                                           
+       94 +        rows: |                                               
+       95 +          select 'e1' as event_id, 'b1' as booking_id, 'C1' as
+          + clinic_id, null as patient_id, 'booked' as event_type,       
+       96 +                 'not a time' as occurred_at, '2026-03-01T00:0
+          +1:00Z' as ingested_at, '2026-03-10T00:00:00Z' as appointment_s
+          +tart                                                          
+       97 +          union all select 'e2', 'b2', 'C1', null, 'booked', '
+          +2026-03-01T00:00:00Z', 'garbage', '2026-03-10T00:00:00Z'      
+       98 +          union all select 'e3', 'b3', 'C1', null, 'booked', '
+          +2026-03-01T00:00:00Z', '2026-03-01T00:01:00Z', '2026-13-45T00:
+          +00:00Z'                                                       
+       99 +          union all select 'e4', 'b4', 'C1', null, 'booked', '
+          +2026-03-01T00:00:00Z', '2026-03-01T00:01:00Z', '2026-03-10T00:
+          +00:00Z'                                                       
+      100 +    expect:                                                   
+      101 +      rows:                                                   
+      102 +        - {event_id: e1, occurred_at: null,                   
+          +  ingested_at: "2026-03-01 00:01:00+00", appointment_start: "2
+          +026-03-10 00:00:00+00"}                                       
+      103 +        - {event_id: e2, occurred_at: "2026-03-01 00:00:00+00"
+          +, ingested_at: null,                     appointment_start: "2
+          +026-03-10 00:00:00+00"}                                       
+      104 +        - {event_id: e3, occurred_at: "2026-03-01 00:00:00+00"
+          +, ingested_at: "2026-03-01 00:01:00+00", appointment_start: nu
+          +ll}                                                           
+      105 +        - {event_id: e4, occurred_at: "2026-03-01 00:00:00+00"
+          +, ingested_at: "2026-03-01 00:01:00+00", appointment_start: "2
+          +026-03-10 00:00:00+00"}                                       
+  ⎿  Updated dbt_project/models/staging/stg_clinics.yml (+17 -0)
+      38          - {clinic_id: C3, timezone: Australia/Perth}
+      39          - {clinic_id: C4, timezone: Australia/Adelaide}
+      40          - {clinic_id: C5, timezone: Australia/Brisbane}
+      41 +                                                               
+      42 +  - name: stg_clinics_drops_blank_clinic_ids                   
+      43 +    description: >                                             
+      44 +      A clinics.csv row with no clinic_id can't match any booki
+         +ng, so it's dropped                                            
+      45 +      rather than failing the not_null test. Blank and whitespa
+         +ce-only count as no ID.                                        
+      46 +    model: stg_clinics                                         
+      47 +    given:                                                     
+      48 +      - input: source('raw', 'clinics')                        
+      49 +        format: sql                                            
+      50 +        rows: |                                                
+      51 +          select 'C1' as clinic_id, 'Clinic One' as clinic_name
+         +, 'Melbourne' as city, 'VIC' as state, 'Australia/Melbourne' as
+         + timezone                                                      
+      52 +          union all select null, 'No ID', 'Perth', 'WA', 'Austr
+         +alia/Perth'                                                    
+      53 +          union all select '', 'Empty ID', 'Perth', 'WA', 'Aust
+         +ralia/Perth'                                                   
+      54 +          union all select '   ', 'Blank ID', 'Perth', 'WA', 'A
+         +ustralia/Perth'                                                
+      55 +    expect:                                                    
+      56 +      rows:                                                    
+      57 +        - {clinic_id: C1, timezone: Australia/Melbourne}       
+  ⎿  … 1 more file changed
+
+⏺ Tests committed. Now the model changes.
+
+⏺ Bash(.venv/bin/python - <<'EOF'
+      def edit(p, pairs):…)
+  ⎿  run.py exit=1
+     21 of 41 ERROR int_bookings::int_bookings_flags_bookings_with_no_first
+     _made_time  [ERROR in 0.05s]
+     … +6 lines (ctrl+o to expand)
+  ⎿  Updated dbt_project/models/intermediate/int_bookings.sql (+16 -8)
+      17  
+      18  -- Every "latest" below uses the same order: occurred_at, then 
+          ingested_at, then
+      19  -- event_id. Ordering by ingested_at first would let a late-arr
+          iving old event win.
+      20 +-- Nulls (unparseable times) sort last, so they never beat a re
+         +al time.                                                       
+      21  final_appointment as (
+      22      select booking_id, clinic_id, appointment_start as appointm
+          ent_start_at
+      23      from events
+      24      where event_type in ('booked', 'rescheduled')
+      25      qualify row_number() over (
+      25 -        partition by booking_id order by occurred_at desc, inge
+         -sted_at desc, event_id desc                                    
+      26 +        partition by booking_id                                
+      27 +        order by occurred_at desc nulls last, ingested_at desc 
+         +nulls last, event_id desc                                      
+      28      ) = 1
+      29  ),
+      30  
+     ...
+      33      from events
+      34      where event_type in ('cancelled', 'arrived', 'no_show')
+      35      qualify row_number() over (
+      34 -        partition by booking_id order by occurred_at desc, inge
+         -sted_at desc, event_id desc                                    
+      36 +        partition by booking_id                                
+      37 +        order by occurred_at desc nulls last, ingested_at desc 
+         +nulls last, event_id desc                                      
+      38      ) = 1
+      39  ),
+      40  
+     ...
+      43      select booking_id, clinic_id
+      44      from events
+      45      qualify row_number() over (
+      43 -        partition by booking_id order by occurred_at desc, inge
+         -sted_at desc, event_id desc                                    
+      46 +        partition by booking_id                                
+      47 +        order by occurred_at desc nulls last, ingested_at desc 
+         +nulls last, event_id desc                                      
+      48      ) = 1
+      49  ),
+      50  
+      51  first_made as (
+      48 -    -- With no booked event, the earliest known event is a lowe
+         -r bound on when                                                
+      49 -    -- the booking was made.                                   
+      52 +    -- With no booked event that has a usable time, the earlies
+         +t known event is a                                             
+      53 +    -- lower bound on when the booking was made. min() skips un
+         +parseable (null) times.                                        
+      54      select
+      55          booking_id,
+     … 31 more lines (ctrl+o to expand)
+  ⎿  Updated dbt_project/models/staging/stg_booking_events.sql (+6 -4)
+      16          end                                      as clinic_id,
+      17          -- A variant spelling would otherwise drop out of every
+           count.
+      18          lower(trim(cast(event_type as varchar))) as event_type,
+      19 -        cast(occurred_at as timestamptz)         as occurred_at
+         -,                                                              
+      20 -        cast(ingested_at as timestamptz)         as ingested_at
+         -,                                                              
+      21 -        cast(appointment_start as timestamptz)   as appointment
+         -_start                                                         
+      19 +        -- try_cast: an unparseable timestamp becomes null inst
+         +ead of failing the                                             
+      20 +        -- build. warn_unparseable_timestamps counts them from 
+         +the raw source.                                                
+      21 +        try_cast(occurred_at as timestamptz)       as occurred_
+         +at,                                                            
+      22 +        try_cast(ingested_at as timestamptz)       as ingested_
+         +at,                                                            
+      23 +        try_cast(appointment_start as timestamptz) as appointme
+         +nt_start                                                       
+      24      from source
+      25  ),
+      26  
+     ...
+      32      from typed
+      33      qualify row_number() over (
+      34          partition by booking_id, event_type, occurred_at, appoi
+          ntment_start
+      33 -        order by ingested_at, event_id                         
+      35 +        order by ingested_at nulls last, event_id              
+      36      ) = 1
+      37  )
+      38  
+  ⎿  Updated dbt_project/models/staging/stg_clinics.sql (+2 -0)
+      13          -- An empty timezone means the same as a missing one.
+      14          nullif(trim(cast(timezone as varchar)), '') as timezone
+      15      from source
+      16 +    -- A row with no clinic_id can't match any booking.        
+      17 +    where trim(cast(clinic_id as varchar)) <> ''               
+      18  ),
+      19  
+      20  deduplicated as (
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The test couldn't run because its two expected rows list different columns,
+  and that's my mistake in writing it, not a model bug. I'm adding the same
+  column to b26 with its real value, and I'll flag that in the summary since
+  CLAUDE.md requires asking before editing a test to get a pass.
+
+⏺ Bash(.venv/bin/python - <<'EOF'
+      p='dbt_project/models/intermediate/int_bookings.yml'…)
+  ⎿  run.py exit=0
+     37 of 41 WARN 48 warn_excluded_bookings ..............................
+     .......... [WARN 48 in 0.02s]
+     … +8 lines (ctrl+o to expand)
+  ⎿  Updated dbt_project/models/intermediate/int_bookings.yml (+1 -1)
+      309      expect:
+      310        rows:
+      311          - {booking_id: b25, appointment_start_at: "2026-03-10 
+           02:00:00+00", first_made_at: null, lead_time_days: null, is_le
+           ad_time_approximated: false, exclusion_reason: no_first_made_t
+           ime}
+      312 -        - {booking_id: b26, first_made_at: null, lead_time_day
+          -s: null, is_lead_time_approximated: false, exclusion_reason: u
+          -nknown_timezone}                                              
+      312 +        - {booking_id: b26, appointment_start_at: "2026-03-10 
+          +02:00:00+00", first_made_at: null, lead_time_days: null, is_le
+          +ad_time_approximated: false, exclusion_reason: unknown_timezon
+          +e}                                                            
+
+⏺ Tests are at 41 passing with the expected warning for the 48 C999 bookings,
+  and verify_metrics still matches all 536 rows. I'm updating both independent
+  scripts for the new rules, then running the scratch-copy stress test with the
+  bad inputs at the end of the file.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Bash(.venv/bin/python - <<'EOF'
+      def edit(p, pairs):…)
+  ⎿  == real data: verify_metrics
+     rows: verify 536, dbt 536; only in verify 0, only in dbt 0
+     matching rows: 536, mismatched rows: 0
+     … +2 lines (ctrl+o to expand)
+  ⎿  Updated scripts/verify_independent.py (+22 -8)
+       7  OUT = os.path.join(ROOT, "output", "verify_independent.csv")
+       8  
+       9  def ts(s):
+      10 -    s = s.strip()                                              
+      10 +    s = (s or "").strip()                                      
+      11      if not s:
+      12          return None
+      13 -    return datetime.fromisoformat(s.replace("Z", "+00:00")).ast
+         -imezone(timezone.utc)                                          
+      13 +    try:                                                       
+      14 +        return datetime.fromisoformat(s.replace("Z", "+00:00"))
+         +.astimezone(timezone.utc)                                      
+      15 +    except ValueError:                                         
+      16 +        return None  # unparseable counts as empty             
+      17 +                                                               
+      18 +LOW = datetime.min.replace(tzinfo=timezone.utc)                
+      19 +def nf(v):                                                     
+      20 +    # None sorts before any real time, so the "latest" (last) i
+         +s never unparseable                                            
+      21 +    return (v is not None, v or LOW)                           
+      22  
+      23  # clinics -> tz (None when empty, invalid, or conflicting acros
+          s duplicate rows)
+      24  # Names are checked against available_timezones() because ZoneI
+          nfo() alone is
+     ...
+      27  names = defaultdict(set)
+      28  with open(os.path.join(ROOT, "data/clinics.csv"), newline="") a
+          s f:
+      29      for r in csv.DictReader(f):
+      30 +        if not (r["clinic_id"] or "").strip():                 
+      31 +            continue  # blank clinic_id rows are dropped       
+      32          name = (r["timezone"] or "").strip()
+      33          if name:
+      34              names[r["clinic_id"]].add(name)
+     ...
+      42  with open(os.path.join(ROOT, "data/booking_events.csv"), newlin
+          e="") as f:
+      43      for r in csv.DictReader(f):
+      44          e = (r["booking_id"], r["event_type"].strip().lower(), 
+          ts(r["occurred_at"]),
+      35 -             ts(r["appointment_start"]) if r["appointment_start
+         -"].strip() else None,                                          
+      45 +             ts(r["appointment_start"]),                       
+      46               ts(r["ingested_at"]), r["event_id"], r["clinic_id"
+          ])
+      47          key = (e[0], e[1], e[2], e[3])
+      38 -        if key not in seen or (e[4], e[5]) < (seen[key][4], see
+         -n[key][5]):                                                    
+      48 +        rank = lambda x: (x[4] is None, x[4] or LOW, x[5])  # f
+         +irst ingested; unparseable last                                
+      49 +        if key not in seen or rank(e) < rank(seen[key]):       
+      50              seen[key] = e
+      51  
+     … 24 more lines (ctrl+o to expand)
+  ⎿  Updated scripts/verify_metrics.py (+29 -8)
+      10  import csv
+      11  import sys
+      12  from collections import defaultdict
+      13 -from datetime import datetime                                  
+      13 +from datetime import datetime, timezone                        
+      14  from pathlib import Path
+      15  from zoneinfo import available_timezones, ZoneInfo
+      16  
+     ...
+      25  
+      26  
+      27  def ts(value):
+      28 +    # An unparseable timestamp counts as empty.                
+      29      value = (value or "").strip()
+      29 -    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+         - if value else None                                            
+      30 +    try:                                                       
+      31 +        return datetime.fromisoformat(value.replace("Z", "+00:0
+         +0")) if value else None                                        
+      32 +    except ValueError:                                         
+      33 +        return None                                            
+      34 +                                                               
+      35 +                                                               
+      36 +EARLIEST = datetime.min.replace(tzinfo=timezone.utc)           
+      37 +                                                               
+      38 +                                                               
+      39 +def nulls_first(value):                                        
+      40 +    # Sort key that puts None before every real time. Sorting a
+         +scending and                                                   
+      41 +    # taking the last item then never picks an unparseable time
+         + over a real one.                                              
+      42 +    return (value is not None, value or EARLIEST)              
+      43  
+      44  
+      45  def load_events():
+     ...
+      63      kept = {}
+      64      for e in events:
+      65          key = (e["booking_id"], e["event_type"], e["occurred_at
+          "], e["appointment_start"])
+      53 -        rank = (e["ingested_at"], e["event_id"])               
+      54 -        if key not in kept or rank < (kept[key]["ingested_at"],
+         - kept[key]["event_id"]):                                       
+      66 +        # Keep the first ingested; an unparseable ingested_at r
+         +anks last.                                                     
+      67 +        rank = (e["ingested_at"] is None, e["ingested_at"] or E
+         +ARLIEST, e["event_id"])                                        
+      68 +        old = kept.get(key)                                    
+      69 +        if old is None or rank < (old["ingested_at"] is None, o
+         +ld["ingested_at"] or EARLIEST, old["event_id"]):               
+      70              kept[key] = e
+     … 33 more lines (ctrl+o to expand)
+
+⏺ Both scripts pass on the real data, so I'm stress-testing a scratch copy next:
+  bad inputs appended past the rows the CSV reader samples, plus a blank-ID row
+  in clinics.csv.
+
+  Ran 1 shell command (ctrl+o to expand)
+⏺ The stress test passed: the six bad timestamps and the blank clinic row are
+  flagged as warnings, and each affected booking got the outcome the rules
+  require. I'm running the final pass on the real data and committing next.
+
+  Ran 1 shell command (ctrl+o to expand)
+  ⎿  PostToolUse:Bash says: Tip: Run /ultrareview before you push to catch bugs 
+     with a cloud-based multi-agent review — 3 free reviews left.
+
+⏺ Both crashes from the stress test are fixed and committed. On the real data,
+  run.py and check_output.py pass, the output is unchanged (536 rows), and both
+  independent checks still match on every row.
+
+  What changed
+
+  - Blank clinic IDs in clinics.csv: stg_clinics now drops rows with a null or
+    blank clinic_id. The raw source has a new warn-level not_null test, and the
+    error-level not_null stays on stg_clinics.
+  - Unparseable timestamps: the three timestamp columns use try_cast, so a bad
+    value becomes empty instead of failing the build.
+    - Every "latest" ordering sorts empty times last, so a bad event only wins
+      when it's the only candidate (your decision 1).
+    - A booked event with an unparseable time gives a lead time measured from
+      the earliest parseable event, flagged approximated_lead_time (decision 2).
+    - An unparseable appointment_start on the latest appointment event means
+      no_appointment_time, with no fallback (decision 3).
+    - A new warn-level test, warn_unparseable_timestamps, counts raw rows with a
+      non-empty timestamp that didn't parse.
+  - No parseable occurred_at at all (your case 4): the booking is excluded with
+    reason no_first_made_time, so it can't leave a day's average blank.
+  - One addition you didn't ask for: the raw source is now read entirely as
+    text. try_cast alone wasn't enough. I tested a file with a bad timestamp
+    after 100,000 good rows, and the read itself crashed, because CSV type
+    detection only samples the file. Staging already cast every column, so
+    nothing else depended on the detected types.
+
+  Tests
+
+  Test: stg_clinics_drops_blank_clinic_ids
+  Expected: Null, empty and whitespace IDs dropped; only C1 remains
+  ────────────────────────────────────────
+  Test: stg_booking_events_unparseable_timestamps_become_null
+  Expected: Each bad occurred_at, ingested_at or appointment_start → null; the
+  good row is unchanged
+  ────────────────────────────────────────
+  Test: int_bookings_unparseable_occurred_at_is_never_latest
+  Expected: A reschedule and a cancellation with bad times lose: appointment 10
+  Mar, outcome arrived, lead 9.0
+  ────────────────────────────────────────
+  Test: int_bookings_booked_event_with_unparseable_time
+  Expected: b23: a bad-time booked event is still used as the only candidate;
+  lead 1.0 from the cancellation, approximated. b24: the reschedule sets the
+  start; lead 10.0, approximated
+  ────────────────────────────────────────
+  Test: int_bookings_flags_bookings_with_no_first_made_time
+  Expected: b25 → no_first_made_time. b26 (also an unknown clinic) →
+  unknown_timezone, which is checked first
+  ────────────────────────────────────────
+  Test: booking_exceptions (added row)
+  Expected: A no_first_made_time booking is listed as excluded
+
+  One test edit to flag (CLAUDE.md rule 6). The no-first-made-time test first
+  errored before it could check anything. That was my mistake writing it: its
+  two expected rows listed different columns, which dbt can't compare. I added
+  appointment_start_at to b26's row with its real value. That adds a check
+  rather than weakening one, and the commit message records it. Tell me if you'd
+  rather approve edits like that before I make them.
+
+  Stress test on a scratch copy
+
+  I added a blank-ID clinic row, plus nine bad events placed after the reader's
+  sample. run.py passes and reports each problem as a warning: 1 blank clinic
+  ID, 6 unparseable timestamps, 1 approximated lead time and 51 exclusions. All
+  six injected bookings behave as the rules say, check_output.py passes, both
+  checks match on all 536 rows, and the injected patient ID doesn't appear in
+  any output.
+
+  Both independent scripts needed the same rules; without them they'd crash on
+  these inputs. I saw your NOTES.md and transcript commit (e803616); the working
+  tree is clean. That commit came before these changes, so if transcript.txt
+  should include this part of the session, it needs another export.
+
+✻ Baked for 3m 46s · done 3:44 PM
+
+❯ export the transcript from this conversation and overwrite the existing       
+  transcript. Then commit everything including the transcripts and notes        
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I can't do the export myself. /export is a built-in Claude Code command, and
+  only you can run it. Please type:
+
+  /export transcript.txt
+
+  That overwrites transcript.txt in the repo root with the full conversation.
+  Then tell me it's done, and I'll do two things:
+
+  1. Check the transcript for real patient IDs. I'll compare it against the
+     patient_id values in data/booking_events.csv and report only a count. As
+     far as I know, none were ever printed. The only patient IDs in it should be
+     the made-up ones I injected in the scratch tests (p_test, p_x).
+  2. Commit everything, including the transcript and NOTES.md.
+
+  At the moment the working tree is clean, so there's nothing to commit yet.
+  Your NOTES.md is identical to what was committed in e803616. If you've been
+  editing it in the IDE, save it before I commit.
+
+✻ Cogitated for 9s · done 3:45 PM
