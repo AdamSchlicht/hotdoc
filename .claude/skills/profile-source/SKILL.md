@@ -1,6 +1,8 @@
 ---
 name: profile-source
 description: Profile raw source data against its data dictionary before any modelling. Use when starting on a new source, when the data dictionary might be wrong, or when output numbers look off.
+context: fork
+model: sonnet
 ---
 
 # Profile a source against its data dictionary
