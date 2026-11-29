@@ -1,0 +1,7 @@
+clinic_metrics:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: warehouse.duckdb   # created inside dbt_project/ when you run
+      threads: 4

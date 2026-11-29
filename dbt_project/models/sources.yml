@@ -1,0 +1,10 @@
+version: 2
+
+sources:
+  - name: raw
+    description: The CSV files in data/. See README.md for column definitions.
+    meta:
+      external_location: "read_csv('../data/{name}.csv', header = true, auto_detect = true)"
+    tables:
+      - name: clinics
+      - name: booking_events

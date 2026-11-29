@@ -1,0 +1,10 @@
+.venv/
+venv/
+__pycache__/
+output/
+dbt_project/target/
+dbt_project/logs/
+dbt_project/warehouse.duckdb*
+logs/
+.DS_Store
+dbt_project/.user.yml

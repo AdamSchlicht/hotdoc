@@ -1,0 +1,13 @@
+clinic_id,clinic_name,city,state,timezone
+C001,Lyrebird Hollow Medical,Melbourne,VIC,Australia/Melbourne
+C002,Wombat Gully Family Practice,Melbourne,VIC,Australia/Melbourne
+C003,Moonah Street After Hours GP,Melbourne,VIC,Australia/Melbourne
+C004,Galah Point Clinic,Adelaide,SA,Australia/Adelaide
+C005,Saltbush Medical,Adelaide,SA,Australia/Adelaide
+C006,Mallee Moon After Hours,Adelaide,SA,Australia/Adelaide
+C007,Jacaranda Rise GP,Brisbane,QLD,Australia/Brisbane
+C008,Bilby Creek Health,Brisbane,QLD,Australia/Brisbane
+C009,Frangipani Lane Medical,Brisbane,QLD,Australia/Brisbane
+C010,Quokka Bay Medical,Perth,WA,Australia/Perth
+C011,Numbat Road GP,Perth,WA,Australia/Perth
+C012,Banksia Ridge Family Clinic,Perth,WA,Australia/Perth

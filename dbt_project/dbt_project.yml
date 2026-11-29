@@ -1,0 +1,17 @@
+name: clinic_metrics
+version: "1.0.0"
+config-version: 2
+profile: clinic_metrics
+
+model-paths: ["models"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target"]
+
+# Pin the warehouse session to UTC so results don't depend on your laptop's timezone.
+on-run-start:
+  - "SET GLOBAL TimeZone = 'UTC'"
+
+models:
+  clinic_metrics:
+    +materialized: table
