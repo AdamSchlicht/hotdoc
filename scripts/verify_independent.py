@@ -1,6 +1,6 @@
 import csv, os
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, available_timezones
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -12,18 +12,20 @@ def ts(s):
         return None
     return datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(timezone.utc)
 
-# clinics -> tz (None when empty/invalid)
-tzs = {}
+# clinics -> tz (None when empty, invalid, or conflicting across duplicate rows)
+# Names are checked against available_timezones() because ZoneInfo() alone is
+# case-insensitive on some filesystems, and NOTES.md says the check is exact.
+VALID = available_timezones()
+names = defaultdict(set)
 with open(os.path.join(ROOT, "data/clinics.csv"), newline="") as f:
     for r in csv.DictReader(f):
         name = (r["timezone"] or "").strip()
-        z = None
         if name:
-            try:
-                z = ZoneInfo(name)
-            except Exception:
-                z = None
-        tzs[r["clinic_id"]] = z
+            names[r["clinic_id"]].add(name)
+        else:
+            names[r["clinic_id"]]
+tzs = {c: ZoneInfo(next(iter(n))) if len(n) == 1 and next(iter(n)) in VALID else None
+       for c, n in names.items()}
 
 # read events, dropping patient_id immediately
 seen = {}

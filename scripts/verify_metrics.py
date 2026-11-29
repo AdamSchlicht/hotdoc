@@ -61,13 +61,18 @@ def order(e):
 
 
 def load_timezones():
+    # A clinic listed more than once is one clinic. Copies that disagree on
+    # (non-empty) timezone leave it unknown.
     valid = available_timezones()
-    zones = {}
+    names = defaultdict(set)
     with open(DATA / "clinics.csv", newline="") as f:
         for row in csv.DictReader(f):
             name = (row["timezone"] or "").strip()
-            zones[row["clinic_id"]] = ZoneInfo(name) if name in valid else None
-    return zones
+            names[row["clinic_id"]].update([name] if name else [])
+    return {
+        clinic: ZoneInfo(next(iter(n))) if len(n) == 1 and next(iter(n)) in valid else None
+        for clinic, n in names.items()
+    }
 
 
 def compute():
