@@ -4,15 +4,21 @@ sources:
   - name: raw
     description: The CSV files in data/. See README.md for column definitions.
     meta:
-      external_location: "read_csv('../data/{name}.csv', header = true, auto_detect = true)"
+      # Everything is read as text and typed in staging. Type detection only
+      # samples the file, so a bad value it didn't sample would fail the read.
+      external_location: "read_csv('../data/{name}.csv', header = true, all_varchar = true)"
     tables:
       - name: clinics
         columns:
           - name: clinic_id
             description: >
-              Should be unique. stg_clinics collapses duplicates, so a warning
-              here doesn't mean double-counting. It means clinics.csv needs fixing.
+              Should be set and unique. stg_clinics drops blank IDs and collapses
+              duplicates, so a warning here doesn't mean wrong numbers. It means
+              clinics.csv needs fixing.
             data_tests:
+              - not_null:
+                  config:
+                    severity: warn
               - unique:
                   config:
                     severity: warn

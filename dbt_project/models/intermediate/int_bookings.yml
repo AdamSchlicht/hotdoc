@@ -245,3 +245,68 @@ unit_tests:
       rows:
         - {booking_id: b20, clinic_id: null, appointment_date: null, exclusion_reason: unknown_timezone}
         - {booking_id: b21, clinic_id: null, appointment_date: null, exclusion_reason: unknown_timezone}
+
+  - name: int_bookings_unparseable_occurred_at_is_never_latest
+    description: >
+      b22's reschedule and cancellation have unparseable times. Nulls sort last, so
+      neither beats an event with a real time: the appointment stays on the booked
+      event's 10 Mar, and the outcome is the arrival.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C2, timezone: Australia/Perth}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1, booking_id: b22, clinic_id: C2, event_type: booked,      occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e2, booking_id: b22, clinic_id: C2, event_type: rescheduled, occurred_at: null,                     ingested_at: "2026-03-05 00:00:00+00", appointment_start: "2026-03-20 02:00:00+00"}
+          - {event_id: e3, booking_id: b22, clinic_id: C2, event_type: arrived,     occurred_at: "2026-03-10 01:55:00+00", ingested_at: "2026-03-10 01:56:00+00", appointment_start: null}
+          - {event_id: e4, booking_id: b22, clinic_id: C2, event_type: cancelled,   occurred_at: null,                     ingested_at: "2026-03-11 00:00:00+00", appointment_start: null}
+    expect:
+      rows:
+        - {booking_id: b22, appointment_start_at: "2026-03-10 02:00:00+00", appointment_date: "2026-03-10", outcome: arrived, lead_time_days: 9.0, is_lead_time_approximated: false, exclusion_reason: null}
+
+  - name: int_bookings_booked_event_with_unparseable_time
+    description: >
+      b23's only appointment event is a booked event with an unparseable time. As
+      the only candidate it still sets the appointment. With no usable booked time,
+      first made falls back to its earliest parseable event (the cancellation, 1 day
+      before) and is flagged as approximated. b24's booked time is unparseable but
+      it has a real reschedule, which sets both the appointment and first made, and
+      is also approximated.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C2, timezone: Australia/Perth}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1, booking_id: b23, clinic_id: C2, event_type: booked,      occurred_at: null,                     ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e2, booking_id: b23, clinic_id: C2, event_type: cancelled,   occurred_at: "2026-03-09 02:00:00+00", ingested_at: "2026-03-09 02:01:00+00", appointment_start: null}
+          - {event_id: e3, booking_id: b24, clinic_id: C2, event_type: booked,      occurred_at: null,                     ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e4, booking_id: b24, clinic_id: C2, event_type: rescheduled, occurred_at: "2026-03-02 02:00:00+00", ingested_at: "2026-03-02 02:01:00+00", appointment_start: "2026-03-12 02:00:00+00"}
+    expect:
+      rows:
+        - {booking_id: b23, appointment_start_at: "2026-03-10 02:00:00+00", first_made_at: "2026-03-09 02:00:00+00", lead_time_days: 1.0,  outcome: cancelled, is_lead_time_approximated: true, exclusion_reason: null}
+        - {booking_id: b24, appointment_start_at: "2026-03-12 02:00:00+00", first_made_at: "2026-03-02 02:00:00+00", lead_time_days: 10.0, outcome: null,      is_lead_time_approximated: true, exclusion_reason: null}
+
+  - name: int_bookings_flags_bookings_with_no_first_made_time
+    description: >
+      None of b25's events has a parseable occurred_at, so there's no first-made
+      time and no lead time. It's flagged no_first_made_time, not approximated,
+      so it can't leave a blank average in the mart. b26 has the same problem but
+      also an unknown clinic, and unknown_timezone is checked first.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C2, timezone: Australia/Perth}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1, booking_id: b25, clinic_id: C2,   event_type: booked,  occurred_at: null, ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e2, booking_id: b25, clinic_id: C2,   event_type: arrived, occurred_at: null, ingested_at: "2026-03-10 02:01:00+00", appointment_start: null}
+          - {event_id: e3, booking_id: b26, clinic_id: C999, event_type: booked,  occurred_at: null, ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+    expect:
+      rows:
+        - {booking_id: b25, appointment_start_at: "2026-03-10 02:00:00+00", first_made_at: null, lead_time_days: null, is_lead_time_approximated: false, exclusion_reason: no_first_made_time}
+        - {booking_id: b26, first_made_at: null, lead_time_days: null, is_lead_time_approximated: false, exclusion_reason: unknown_timezone}

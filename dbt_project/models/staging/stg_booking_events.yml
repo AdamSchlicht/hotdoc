@@ -81,3 +81,25 @@ unit_tests:
         - {event_id: e1, clinic_id: null}
         - {event_id: e2, clinic_id: null}
         - {event_id: e3, clinic_id: C1}
+
+  - name: stg_booking_events_unparseable_timestamps_become_null
+    description: >
+      A timestamp that doesn't parse becomes null instead of failing the build.
+      e1 has a bad occurred_at, e2 a bad ingested_at, e3 an impossible
+      appointment_start (month 13), and e4 is fine.
+    model: stg_booking_events
+    given:
+      - input: source('raw', 'booking_events')
+        format: sql
+        rows: |
+          select 'e1' as event_id, 'b1' as booking_id, 'C1' as clinic_id, null as patient_id, 'booked' as event_type,
+                 'not a time' as occurred_at, '2026-03-01T00:01:00Z' as ingested_at, '2026-03-10T00:00:00Z' as appointment_start
+          union all select 'e2', 'b2', 'C1', null, 'booked', '2026-03-01T00:00:00Z', 'garbage', '2026-03-10T00:00:00Z'
+          union all select 'e3', 'b3', 'C1', null, 'booked', '2026-03-01T00:00:00Z', '2026-03-01T00:01:00Z', '2026-13-45T00:00:00Z'
+          union all select 'e4', 'b4', 'C1', null, 'booked', '2026-03-01T00:00:00Z', '2026-03-01T00:01:00Z', '2026-03-10T00:00:00Z'
+    expect:
+      rows:
+        - {event_id: e1, occurred_at: null,                     ingested_at: "2026-03-01 00:01:00+00", appointment_start: "2026-03-10 00:00:00+00"}
+        - {event_id: e2, occurred_at: "2026-03-01 00:00:00+00", ingested_at: null,                     appointment_start: "2026-03-10 00:00:00+00"}
+        - {event_id: e3, occurred_at: "2026-03-01 00:00:00+00", ingested_at: "2026-03-01 00:01:00+00", appointment_start: null}
+        - {event_id: e4, occurred_at: "2026-03-01 00:00:00+00", ingested_at: "2026-03-01 00:01:00+00", appointment_start: "2026-03-10 00:00:00+00"}

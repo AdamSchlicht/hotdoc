@@ -4,8 +4,8 @@ models:
   - name: booking_exceptions
     description: >
       Bookings that clinic_daily_metrics leaves out or approximates, one row each.
-      exception_reason is no_appointment_time or unknown_timezone (excluded from
-      the mart), or approximated_lead_time (kept, with lead time measured from its
+      exception_reason is no_appointment_time, unknown_timezone or
+      no_first_made_time (excluded from the mart), or approximated_lead_time (kept, with lead time measured from its
       earliest known event). See "Booking exceptions" in NOTES.md. Holds no
       patient identifiers.
 
@@ -15,7 +15,8 @@ unit_tests:
       b1 is a normal booking and must not appear. b2 and b3 are excluded from the
       mart. b4 stays in the mart, but its lead time is approximated. b5 has an
       approximated lead time and is also excluded: it appears once, under its
-      exclusion reason. b6 has no clinic at all and is still listed.
+      exclusion reason. b6 has no clinic at all and is still listed. b7
+      has no first-made time and is excluded for that.
     model: booking_exceptions
     given:
       - input: ref('int_bookings')
@@ -26,6 +27,7 @@ unit_tests:
           - {booking_id: b4, clinic_id: C1,   outcome: arrived,   exclusion_reason: null,                is_lead_time_approximated: true}
           - {booking_id: b5, clinic_id: C999, outcome: arrived,   exclusion_reason: unknown_timezone,    is_lead_time_approximated: true}
           - {booking_id: b6, clinic_id: null, outcome: arrived,   exclusion_reason: unknown_timezone,    is_lead_time_approximated: false}
+          - {booking_id: b7, clinic_id: C1,   outcome: arrived,   exclusion_reason: no_first_made_time,  is_lead_time_approximated: false}
     expect:
       rows:
         - {booking_id: b2, clinic_id: C999, exception_reason: unknown_timezone,       is_excluded: true}
@@ -33,3 +35,4 @@ unit_tests:
         - {booking_id: b4, clinic_id: C1,   exception_reason: approximated_lead_time, is_excluded: false}
         - {booking_id: b5, clinic_id: C999, exception_reason: unknown_timezone,       is_excluded: true}
         - {booking_id: b6, clinic_id: null, exception_reason: unknown_timezone,       is_excluded: true}
+        - {booking_id: b7, clinic_id: C1,   exception_reason: no_first_made_time,     is_excluded: true}

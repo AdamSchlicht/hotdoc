@@ -38,3 +38,20 @@ unit_tests:
         - {clinic_id: C3, timezone: Australia/Perth}
         - {clinic_id: C4, timezone: Australia/Adelaide}
         - {clinic_id: C5, timezone: Australia/Brisbane}
+
+  - name: stg_clinics_drops_blank_clinic_ids
+    description: >
+      A clinics.csv row with no clinic_id can't match any booking, so it's dropped
+      rather than failing the not_null test. Blank and whitespace-only count as no ID.
+    model: stg_clinics
+    given:
+      - input: source('raw', 'clinics')
+        format: sql
+        rows: |
+          select 'C1' as clinic_id, 'Clinic One' as clinic_name, 'Melbourne' as city, 'VIC' as state, 'Australia/Melbourne' as timezone
+          union all select null, 'No ID', 'Perth', 'WA', 'Australia/Perth'
+          union all select '', 'Empty ID', 'Perth', 'WA', 'Australia/Perth'
+          union all select '   ', 'Blank ID', 'Perth', 'WA', 'Australia/Perth'
+    expect:
+      rows:
+        - {clinic_id: C1, timezone: Australia/Melbourne}
