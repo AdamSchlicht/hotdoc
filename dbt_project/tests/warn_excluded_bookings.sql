@@ -3,5 +3,6 @@
 -- should see how many there are. Details are in booking_exceptions.
 {{ config(severity = 'warn') }}
 
-select booking_id, clinic_id, exclusion_reason
+select booking_id, clinic_id, exception_reason
 from {{ ref('booking_exceptions') }}
+where is_excluded

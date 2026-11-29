@@ -3,23 +3,31 @@ version: 2
 models:
   - name: booking_exceptions
     description: >
-      Bookings left out of clinic_daily_metrics, one row each, with the reason.
-      Reasons: no_appointment_time, unknown_timezone. See "Excluded bookings" in
-      NOTES.md. Holds no patient identifiers.
+      Bookings that clinic_daily_metrics leaves out or approximates, one row each.
+      exception_reason is no_appointment_time or unknown_timezone (excluded from
+      the mart), or approximated_lead_time (kept, with lead time measured from its
+      earliest known event). See "Booking exceptions" in NOTES.md. Holds no
+      patient identifiers.
 
 unit_tests:
-  - name: booking_exceptions_lists_excluded_bookings_only
+  - name: booking_exceptions_lists_excluded_and_approximated_bookings
     description: >
-      Only bookings flagged for exclusion appear, with their reason. b1 is a
-      normal booking and must not appear.
+      b1 is a normal booking and must not appear. b2 and b3 are excluded from the
+      mart. b4 stays in the mart, but its lead time is approximated. b5 has an
+      approximated lead time and is also excluded: it appears once, under its
+      exclusion reason.
     model: booking_exceptions
     given:
       - input: ref('int_bookings')
         rows:
-          - {booking_id: b1, clinic_id: C1,   appointment_date: "2026-03-10", outcome: arrived,   exclusion_reason: null}
-          - {booking_id: b2, clinic_id: C999, appointment_date: null,         outcome: arrived,   exclusion_reason: unknown_timezone}
-          - {booking_id: b3, clinic_id: C1,   appointment_date: null,         outcome: cancelled, exclusion_reason: no_appointment_time}
+          - {booking_id: b1, clinic_id: C1,   outcome: arrived,   exclusion_reason: null,                is_lead_time_approximated: false}
+          - {booking_id: b2, clinic_id: C999, outcome: arrived,   exclusion_reason: unknown_timezone,    is_lead_time_approximated: false}
+          - {booking_id: b3, clinic_id: C1,   outcome: cancelled, exclusion_reason: no_appointment_time, is_lead_time_approximated: false}
+          - {booking_id: b4, clinic_id: C1,   outcome: arrived,   exclusion_reason: null,                is_lead_time_approximated: true}
+          - {booking_id: b5, clinic_id: C999, outcome: arrived,   exclusion_reason: unknown_timezone,    is_lead_time_approximated: true}
     expect:
       rows:
-        - {booking_id: b2, clinic_id: C999, exclusion_reason: unknown_timezone}
-        - {booking_id: b3, clinic_id: C1,   exclusion_reason: no_appointment_time}
+        - {booking_id: b2, clinic_id: C999, exception_reason: unknown_timezone,       is_excluded: true}
+        - {booking_id: b3, clinic_id: C1,   exception_reason: no_appointment_time,    is_excluded: true}
+        - {booking_id: b4, clinic_id: C1,   exception_reason: approximated_lead_time, is_excluded: false}
+        - {booking_id: b5, clinic_id: C999, exception_reason: unknown_timezone,       is_excluded: true}

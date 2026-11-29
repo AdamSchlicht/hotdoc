@@ -88,7 +88,7 @@ unit_tests:
           - {event_id: e1, booking_id: b6, clinic_id: C1, event_type: booked, occurred_at: "2026-04-04 00:00:00+00", ingested_at: "2026-04-04 00:01:00+00", appointment_start: "2026-04-06 00:00:00+00"}
     expect:
       rows:
-        - {booking_id: b6, first_booked_at: "2026-04-04 00:00:00+00", appointment_start_at: "2026-04-06 00:00:00+00", lead_time_days: 2.0}
+        - {booking_id: b6, first_made_at: "2026-04-04 00:00:00+00", appointment_start_at: "2026-04-06 00:00:00+00", lead_time_days: 2.0}
 
   - name: int_bookings_outcome
     description: >
@@ -121,7 +121,8 @@ unit_tests:
   - name: int_bookings_first_made_is_earliest_booked_event
     description: >
       A booking with two booked events was first made at the earlier one by
-      occurred_at (e2), even though e2 was ingested later. Lead time runs from there.
+      occurred_at (e2), even though e2 was ingested later. Lead time runs from
+      there, and it's a real lead time, not an approximation.
     model: int_bookings
     given:
       - input: ref('stg_clinics')
@@ -133,7 +134,7 @@ unit_tests:
           - {event_id: e2, booking_id: b11, clinic_id: C2, event_type: booked, occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-05 00:00:00+00", appointment_start: "2026-03-12 02:00:00+00"}
     expect:
       rows:
-        - {booking_id: b11, first_booked_at: "2026-03-01 02:00:00+00", lead_time_days: 11.0}
+        - {booking_id: b11, first_made_at: "2026-03-01 02:00:00+00", lead_time_days: 11.0, is_lead_time_approximated: false}
 
   - name: int_bookings_flags_unknown_timezones
     description: >
@@ -162,11 +163,12 @@ unit_tests:
         - {booking_id: b14, clinic_id: C3,   appointment_date: null,         exclusion_reason: unknown_timezone}
         - {booking_id: b15, clinic_id: C4,   appointment_date: null,         exclusion_reason: unknown_timezone}
 
-  - name: int_bookings_no_booked_event_uses_latest_reschedule
+  - name: int_bookings_no_booked_event_approximates_lead_time
     description: >
       b16 has reschedules and an outcome but no booked event. It still counts, on
-      the date of its latest reschedule. There's no "first made" time, so its lead
-      time is null and it drops out of the average.
+      the date of its latest reschedule. Its lead time is measured from its
+      earliest known event (e1, 2 Mar 02:00), a lower bound on the real one, and
+      it's flagged as approximated. It isn't excluded.
     model: int_bookings
     given:
       - input: ref('stg_clinics')
@@ -174,18 +176,20 @@ unit_tests:
           - {clinic_id: C2, timezone: Australia/Perth}
       - input: ref('stg_booking_events')
         rows:
-          - {event_id: e1, booking_id: b16, clinic_id: C2, event_type: rescheduled, occurred_at: "2026-03-02 00:00:00+00", ingested_at: "2026-03-02 00:01:00+00", appointment_start: "2026-03-12 02:00:00+00"}
+          - {event_id: e1, booking_id: b16, clinic_id: C2, event_type: rescheduled, occurred_at: "2026-03-02 02:00:00+00", ingested_at: "2026-03-02 02:01:00+00", appointment_start: "2026-03-12 02:00:00+00"}
           - {event_id: e2, booking_id: b16, clinic_id: C2, event_type: rescheduled, occurred_at: "2026-03-03 00:00:00+00", ingested_at: "2026-03-03 00:01:00+00", appointment_start: "2026-03-13 02:00:00+00"}
           - {event_id: e3, booking_id: b16, clinic_id: C2, event_type: arrived,     occurred_at: "2026-03-13 01:58:00+00", ingested_at: "2026-03-13 01:59:00+00", appointment_start: null}
     expect:
       rows:
-        - {booking_id: b16, appointment_start_at: "2026-03-13 02:00:00+00", appointment_date: "2026-03-13", first_booked_at: null, lead_time_days: null, outcome: arrived, exclusion_reason: null}
+        - {booking_id: b16, appointment_start_at: "2026-03-13 02:00:00+00", appointment_date: "2026-03-13", first_made_at: "2026-03-02 02:00:00+00", lead_time_days: 11.0, is_lead_time_approximated: true, outcome: arrived, exclusion_reason: null}
 
   - name: int_bookings_flags_bookings_with_no_appointment_time
     description: >
       b17 has neither a booked nor a rescheduled event, so it has no appointment
       time and can't be placed on a date. It's flagged for exclusion. With no
-      appointment event, its clinic comes from its latest event.
+      appointment event, its clinic comes from its latest event. b19's latest
+      reschedule has an empty appointment_start, which also means no appointment
+      time. It doesn't fall back to an earlier one.
     model: int_bookings
     given:
       - input: ref('stg_clinics')
@@ -194,9 +198,12 @@ unit_tests:
       - input: ref('stg_booking_events')
         rows:
           - {event_id: e1, booking_id: b17, clinic_id: C2, event_type: cancelled, occurred_at: "2026-03-05 00:00:00+00", ingested_at: "2026-03-05 00:01:00+00", appointment_start: null}
+          - {event_id: e2, booking_id: b19, clinic_id: C2, event_type: booked,      occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e3, booking_id: b19, clinic_id: C2, event_type: rescheduled, occurred_at: "2026-03-02 02:00:00+00", ingested_at: "2026-03-02 02:01:00+00", appointment_start: null}
     expect:
       rows:
         - {booking_id: b17, clinic_id: C2, appointment_start_at: null, appointment_date: null, outcome: cancelled, exclusion_reason: no_appointment_time}
+        - {booking_id: b19, clinic_id: C2, appointment_start_at: null, appointment_date: null, outcome: null,      exclusion_reason: no_appointment_time}
 
   - name: int_bookings_clinic_comes_from_final_appointment_event
     description: >
