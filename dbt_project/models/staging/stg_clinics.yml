@@ -2,8 +2,39 @@ version: 2
 
 models:
   - name: stg_clinics
-    description: One row per clinic, typed. An empty timezone is null.
+    description: >
+      One row per clinic_id, typed. A clinic listed more than once becomes one
+      row. If its copies disagree on timezone, the timezone is null (unknown).
+      An empty timezone is null. See "Duplicate clinics" in NOTES.md.
     columns:
       - name: clinic_id
-        description: A duplicate here would double-count every booking at that clinic.
-        data_tests: [not_null, unique]
+        data_tests: [not_null]
+
+unit_tests:
+  - name: stg_clinics_collapses_duplicate_clinics
+    description: >
+      C1 is listed twice, identically: one row. C2's copies disagree on timezone,
+      so its timezone is unknown (null). C3's copies differ only in whitespace,
+      which isn't a disagreement. C4 has one empty and one real timezone: the
+      real one is used. C5 is listed once and passes through unchanged.
+    model: stg_clinics
+    given:
+      - input: source('raw', 'clinics')
+        format: sql
+        rows: |
+          select 'C1' as clinic_id, 'Clinic One' as clinic_name, 'Melbourne' as city, 'VIC' as state, 'Australia/Melbourne' as timezone
+          union all select 'C1', 'Clinic One', 'Melbourne', 'VIC', 'Australia/Melbourne'
+          union all select 'C2', 'Clinic Two', 'Perth', 'WA', 'Australia/Perth'
+          union all select 'C2', 'Clinic Two', 'Brisbane', 'QLD', 'Australia/Brisbane'
+          union all select 'C3', 'Clinic Three', 'Perth', 'WA', ' Australia/Perth '
+          union all select 'C3', 'Clinic Three', 'Perth', 'WA', 'Australia/Perth'
+          union all select 'C4', 'Clinic Four', 'Adelaide', 'SA', ''
+          union all select 'C4', 'Clinic Four', 'Adelaide', 'SA', 'Australia/Adelaide'
+          union all select 'C5', 'Clinic Five', 'Brisbane', 'QLD', 'Australia/Brisbane'
+    expect:
+      rows:
+        - {clinic_id: C1, timezone: Australia/Melbourne}
+        - {clinic_id: C2, timezone: null}
+        - {clinic_id: C3, timezone: Australia/Perth}
+        - {clinic_id: C4, timezone: Australia/Adelaide}
+        - {clinic_id: C5, timezone: Australia/Brisbane}

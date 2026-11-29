@@ -7,4 +7,13 @@ sources:
       external_location: "read_csv('../data/{name}.csv', header = true, auto_detect = true)"
     tables:
       - name: clinics
+        columns:
+          - name: clinic_id
+            description: >
+              Should be unique. stg_clinics collapses duplicates, so a warning
+              here doesn't mean double-counting. It means clinics.csv needs fixing.
+            data_tests:
+              - unique:
+                  config:
+                    severity: warn
       - name: booking_events
