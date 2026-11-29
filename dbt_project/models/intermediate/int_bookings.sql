@@ -1,0 +1,99 @@
+-- One row per booking, with the exclusion reason set for bookings the mart
+-- can't use. The rules are in "Judgement calls" in NOTES.md.
+
+with events as (
+    select * from {{ ref('stg_booking_events') }}
+),
+
+clinics as (
+    select * from {{ ref('stg_clinics') }}
+),
+
+valid_timezones as (
+    -- An invalid name makes DuckDB's timezone conversion fail the whole build,
+    -- so a name must be on this list before it's used.
+    select name as timezone from pg_timezone_names()
+),
+
+-- Every "latest" below uses the same order: occurred_at, then ingested_at, then
+-- event_id. Ordering by ingested_at first would let a late-arriving old event win.
+final_appointment as (
+    select booking_id, clinic_id, appointment_start as appointment_start_at
+    from events
+    where event_type in ('booked', 'rescheduled')
+    qualify row_number() over (
+        partition by booking_id order by occurred_at desc, ingested_at desc, event_id desc
+    ) = 1
+),
+
+final_outcome as (
+    select booking_id, event_type as outcome
+    from events
+    where event_type in ('cancelled', 'arrived', 'no_show')
+    qualify row_number() over (
+        partition by booking_id order by occurred_at desc, ingested_at desc, event_id desc
+    ) = 1
+),
+
+latest_event as (
+    -- Only used for the clinic of a booking with no appointment event.
+    select booking_id, clinic_id
+    from events
+    qualify row_number() over (
+        partition by booking_id order by occurred_at desc, ingested_at desc, event_id desc
+    ) = 1
+),
+
+first_made as (
+    -- With no booked event, the earliest known event is a lower bound on when
+    -- the booking was made.
+    select
+        booking_id,
+        coalesce(
+            min(occurred_at) filter (where event_type = 'booked'),
+            min(occurred_at)
+        ) as first_made_at,
+        count(*) filter (where event_type = 'booked') = 0 as has_no_booked_event
+    from events
+    group by booking_id
+),
+
+bookings as (
+    select
+        first_made.booking_id,
+        -- The appointment happens at the clinic that set its final time.
+        coalesce(final_appointment.clinic_id, latest_event.clinic_id) as clinic_id,
+        final_appointment.appointment_start_at,
+        first_made.first_made_at,
+        first_made.has_no_booked_event,
+        final_outcome.outcome
+    from first_made
+    left join final_appointment on final_appointment.booking_id = first_made.booking_id
+    left join final_outcome on final_outcome.booking_id = first_made.booking_id
+    left join latest_event on latest_event.booking_id = first_made.booking_id
+),
+
+with_timezone as (
+    select
+        bookings.*,
+        valid_timezones.timezone
+    from bookings
+    left join clinics on clinics.clinic_id = bookings.clinic_id
+    left join valid_timezones on valid_timezones.timezone = clinics.timezone
+)
+
+select
+    booking_id,
+    clinic_id,
+    appointment_start_at,
+    cast(timezone(timezone, appointment_start_at) as date) as appointment_date,
+    first_made_at,
+    outcome,
+    -- Elapsed time on the UTC timestamps, so a DST change doesn't add or remove an hour.
+    (epoch(appointment_start_at) - epoch(first_made_at)) / 86400.0 as lead_time_days,
+    has_no_booked_event and appointment_start_at is not null as is_lead_time_approximated,
+    case
+        when appointment_start_at is null then 'no_appointment_time'
+        when timezone is null then 'unknown_timezone'
+    end as exclusion_reason
+from with_timezone

@@ -1,0 +1,9 @@
+version: 2
+
+models:
+  - name: stg_clinics
+    description: One row per clinic, typed. An empty timezone is null.
+    columns:
+      - name: clinic_id
+        description: A duplicate here would double-count every booking at that clinic.
+        data_tests: [not_null, unique]
