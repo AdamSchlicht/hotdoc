@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: booking_exceptions
+    description: >
+      Bookings left out of clinic_daily_metrics, one row each, with the reason.
+      Reasons: no_appointment_time, unknown_timezone. See "Excluded bookings" in
+      NOTES.md. Holds no patient identifiers.
+
+unit_tests:
+  - name: booking_exceptions_lists_excluded_bookings_only
+    description: >
+      Only bookings flagged for exclusion appear, with their reason. b1 is a
+      normal booking and must not appear.
+    model: booking_exceptions
+    given:
+      - input: ref('int_bookings')
+        rows:
+          - {booking_id: b1, clinic_id: C1,   appointment_date: "2026-03-10", outcome: arrived,   exclusion_reason: null}
+          - {booking_id: b2, clinic_id: C999, appointment_date: null,         outcome: arrived,   exclusion_reason: unknown_timezone}
+          - {booking_id: b3, clinic_id: C1,   appointment_date: null,         outcome: cancelled, exclusion_reason: no_appointment_time}
+    expect:
+      rows:
+        - {booking_id: b2, clinic_id: C999, exclusion_reason: unknown_timezone}
+        - {booking_id: b3, clinic_id: C1,   exclusion_reason: no_appointment_time}

@@ -15,3 +15,38 @@ models:
       - name: no_shows
       - name: no_show_rate
       - name: avg_lead_time_days
+
+unit_tests:
+  - name: clinic_daily_metrics_aggregates_bookings_per_clinic_and_date
+    description: >
+      C1 on 10 Mar: every outcome, plus one booking with no outcome that counts
+      only in total_bookings. The lead-time average includes the cancelled and
+      unresolved bookings. C1 on 11 Mar: no attended or no-show bookings, so the
+      rate is blank (0 / 0). C2 on 10 Mar: a rate of 1 and a lead time that needs
+      rounding. C2 on 11 Mar: a rate of 0 (not blank), and b12 has no lead time
+      (no booked event), so the average uses b11 only. b13 and b14 are flagged for
+      exclusion and must not appear anywhere.
+    model: clinic_daily_metrics
+    given:
+      - input: ref('int_bookings')
+        rows:
+          - {booking_id: b1, clinic_id: C1, appointment_date: "2026-03-10", outcome: arrived,   lead_time_days: 1.0}
+          - {booking_id: b2, clinic_id: C1, appointment_date: "2026-03-10", outcome: arrived,   lead_time_days: 2.0}
+          - {booking_id: b3, clinic_id: C1, appointment_date: "2026-03-10", outcome: no_show,   lead_time_days: 3.0}
+          - {booking_id: b4, clinic_id: C1, appointment_date: "2026-03-10", outcome: cancelled, lead_time_days: 4.0}
+          - {booking_id: b5, clinic_id: C1, appointment_date: "2026-03-10", outcome: null,      lead_time_days: 5.0}
+          - {booking_id: b6, clinic_id: C1, appointment_date: "2026-03-11", outcome: cancelled, lead_time_days: 0.5}
+          - {booking_id: b7, clinic_id: C1, appointment_date: "2026-03-11", outcome: null,      lead_time_days: 1.0}
+          - {booking_id: b8, clinic_id: C2, appointment_date: "2026-03-10", outcome: no_show,   lead_time_days: 1.0}
+          - {booking_id: b9, clinic_id: C2, appointment_date: "2026-03-10", outcome: no_show,   lead_time_days: 2.0}
+          - {booking_id: b10, clinic_id: C2, appointment_date: "2026-03-10", outcome: no_show,  lead_time_days: 2.0}
+          - {booking_id: b11, clinic_id: C2, appointment_date: "2026-03-11", outcome: arrived,  lead_time_days: 3.0}
+          - {booking_id: b12, clinic_id: C2, appointment_date: "2026-03-11", outcome: arrived,  lead_time_days: null}
+          - {booking_id: b13, clinic_id: C3, appointment_date: null,         outcome: arrived,  lead_time_days: 1.0, exclusion_reason: unknown_timezone}
+          - {booking_id: b14, clinic_id: C2, appointment_date: null,         outcome: cancelled, lead_time_days: null, exclusion_reason: no_appointment_time}
+    expect:
+      rows:
+        - {clinic_id: C1, appointment_date: "2026-03-10", total_bookings: 5, cancelled: 1, attended: 2, no_shows: 1, no_show_rate: 0.3333, avg_lead_time_days: 3.0}
+        - {clinic_id: C1, appointment_date: "2026-03-11", total_bookings: 2, cancelled: 1, attended: 0, no_shows: 0, no_show_rate: null,   avg_lead_time_days: 0.75}
+        - {clinic_id: C2, appointment_date: "2026-03-10", total_bookings: 3, cancelled: 0, attended: 0, no_shows: 3, no_show_rate: 1.0,    avg_lead_time_days: 1.67}
+        - {clinic_id: C2, appointment_date: "2026-03-11", total_bookings: 2, cancelled: 0, attended: 2, no_shows: 0, no_show_rate: 0.0,    avg_lead_time_days: 3.0}

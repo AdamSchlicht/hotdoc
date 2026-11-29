@@ -1,0 +1,64 @@
+version: 2
+
+models:
+  - name: stg_booking_events
+    description: >
+      One row per real event in a booking's life. Columns are typed, event_type
+      is normalised, patient_id is dropped, and re-delivered copies of the same
+      event are removed (see "Re-delivered events" in NOTES.md).
+
+# The source is an external CSV, so dbt can't read its columns to build a row
+# fixture. SQL fixtures declare the columns themselves, and passing timestamps
+# as strings mirrors what the raw file holds.
+unit_tests:
+  - name: stg_booking_events_removes_redelivered_events
+    description: >
+      Copies that match on booking, type, occurred_at and appointment_start are
+      one event, and the copy ingested first is kept. Outcome events have no
+      appointment_start, so two empty values must count as a match.
+    model: stg_booking_events
+    given:
+      - input: source('raw', 'booking_events')
+        format: sql
+        rows: |
+          -- b1: booked event re-delivered later. e1 was ingested first, so it's kept.
+          select 'e1' as event_id, 'b1' as booking_id, 'C1' as clinic_id, 'p1' as patient_id, 'booked' as event_type,
+                 '2026-03-01T00:00:00Z' as occurred_at, '2026-03-01T00:01:00Z' as ingested_at, '2026-03-10T00:00:00Z' as appointment_start
+          union all select 'e2', 'b1', 'C1', 'p1', 'booked', '2026-03-01T00:00:00Z', '2026-03-01T03:00:00Z', '2026-03-10T00:00:00Z'
+          -- b1: outcome event re-delivered, with appointment_start empty on both copies.
+          -- e4 was ingested first, so it's kept even though its event_id sorts later.
+          union all select 'e3', 'b1', 'C1', null, 'arrived', '2026-03-10T00:05:00Z', '2026-03-10T02:00:00Z', null
+          union all select 'e4', 'b1', 'C1', null, 'arrived', '2026-03-10T00:05:00Z', '2026-03-10T00:06:00Z', null
+          -- b2: two reschedules at the same instant to different times are different events.
+          union all select 'e5', 'b2', 'C1', null, 'rescheduled', '2026-03-02T00:00:00Z', '2026-03-02T00:01:00Z', '2026-03-12T00:00:00Z'
+          union all select 'e6', 'b2', 'C1', null, 'rescheduled', '2026-03-02T00:00:00Z', '2026-03-02T00:02:00Z', '2026-03-13T00:00:00Z'
+          -- b3 and b4: identical outcomes on different bookings are different events.
+          union all select 'e7', 'b3', 'C1', null, 'no_show', '2026-03-11T01:00:00Z', '2026-03-11T01:01:00Z', null
+          union all select 'e8', 'b4', 'C1', null, 'no_show', '2026-03-11T01:00:00Z', '2026-03-11T01:01:00Z', null
+    expect:
+      rows:
+        - {event_id: e1, booking_id: b1, event_type: booked,      occurred_at: "2026-03-01 00:00:00+00", ingested_at: "2026-03-01 00:01:00+00", appointment_start: "2026-03-10 00:00:00+00"}
+        - {event_id: e4, booking_id: b1, event_type: arrived,     occurred_at: "2026-03-10 00:05:00+00", ingested_at: "2026-03-10 00:06:00+00", appointment_start: null}
+        - {event_id: e5, booking_id: b2, event_type: rescheduled, occurred_at: "2026-03-02 00:00:00+00", ingested_at: "2026-03-02 00:01:00+00", appointment_start: "2026-03-12 00:00:00+00"}
+        - {event_id: e6, booking_id: b2, event_type: rescheduled, occurred_at: "2026-03-02 00:00:00+00", ingested_at: "2026-03-02 00:02:00+00", appointment_start: "2026-03-13 00:00:00+00"}
+        - {event_id: e7, booking_id: b3, event_type: no_show,     occurred_at: "2026-03-11 01:00:00+00", ingested_at: "2026-03-11 01:01:00+00", appointment_start: null}
+        - {event_id: e8, booking_id: b4, event_type: no_show,     occurred_at: "2026-03-11 01:00:00+00", ingested_at: "2026-03-11 01:01:00+00", appointment_start: null}
+
+  - name: stg_booking_events_normalises_event_type
+    description: >
+      Event types are compared in lower case without surrounding whitespace, so a
+      variant spelling in another dataset isn't silently dropped from every count.
+      Normalising happens before removing duplicates, so variant copies still collapse.
+    model: stg_booking_events
+    given:
+      - input: source('raw', 'booking_events')
+        format: sql
+        rows: |
+          select 'e1' as event_id, 'b1' as booking_id, 'C1' as clinic_id, null as patient_id, ' Arrived ' as event_type,
+                 '2026-03-10T00:05:00Z' as occurred_at, '2026-03-10T00:06:00Z' as ingested_at, null as appointment_start
+          union all select 'e2', 'b1', 'C1', null, 'arrived', '2026-03-10T00:05:00Z', '2026-03-10T00:09:00Z', null
+          union all select 'e3', 'b2', 'C1', null, 'NO_SHOW', '2026-03-10T01:00:00Z', '2026-03-10T01:01:00Z', null
+    expect:
+      rows:
+        - {event_id: e1, booking_id: b1, event_type: arrived}
+        - {event_id: e3, booking_id: b2, event_type: no_show}

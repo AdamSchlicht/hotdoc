@@ -1,0 +1,218 @@
+version: 2
+
+models:
+  - name: int_bookings
+    description: >
+      One row per booking: where its appointment ended up (UTC and the clinic's
+      local date), when it was first made, how it ended, and its lead time.
+      exclusion_reason is set for bookings that can't go in the mart; the mart
+      keeps the rows where it's null, and booking_exceptions keeps the rest.
+      The rules are in "Judgement calls" in NOTES.md.
+
+unit_tests:
+  - name: int_bookings_final_appointment_is_latest_by_occurred_at
+    description: >
+      e2 is an older reschedule that arrived late (it has the latest ingested_at).
+      Ordering by occurred_at means e3 sets the appointment. Lead time is measured
+      to that final start (10 days), not the original one (9) or e2's (11).
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C2, timezone: Australia/Perth}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1, booking_id: b1, clinic_id: C2, event_type: booked,      occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e2, booking_id: b1, clinic_id: C2, event_type: rescheduled, occurred_at: "2026-03-02 00:00:00+00", ingested_at: "2026-03-20 00:00:00+00", appointment_start: "2026-03-12 02:00:00+00"}
+          - {event_id: e3, booking_id: b1, clinic_id: C2, event_type: rescheduled, occurred_at: "2026-03-03 00:00:00+00", ingested_at: "2026-03-03 00:01:00+00", appointment_start: "2026-03-11 02:00:00+00"}
+    expect:
+      rows:
+        - {booking_id: b1, clinic_id: C2, appointment_start_at: "2026-03-11 02:00:00+00", appointment_date: "2026-03-11", lead_time_days: 10.0}
+
+  - name: int_bookings_occurred_at_ties_broken_by_ingested_at
+    description: >
+      Two reschedules share an occurred_at. The one ingested later (e2) is the
+      later event, so it sets the appointment.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C2, timezone: Australia/Perth}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1, booking_id: b2, clinic_id: C2, event_type: booked,      occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e2, booking_id: b2, clinic_id: C2, event_type: rescheduled, occurred_at: "2026-03-02 00:00:00+00", ingested_at: "2026-03-02 00:05:00+00", appointment_start: "2026-03-15 02:00:00+00"}
+          - {event_id: e3, booking_id: b2, clinic_id: C2, event_type: rescheduled, occurred_at: "2026-03-02 00:00:00+00", ingested_at: "2026-03-02 00:01:00+00", appointment_start: "2026-03-16 02:00:00+00"}
+    expect:
+      rows:
+        - {booking_id: b2, appointment_start_at: "2026-03-15 02:00:00+00", appointment_date: "2026-03-15", lead_time_days: 14.0}
+
+  - name: int_bookings_local_date_uses_clinic_timezone
+    description: >
+      appointment_date is the clinic's local calendar date. b3 is a day later in
+      Perth (+8) than in UTC. Melbourne leaves daylight saving on 5 Apr 2026: b4
+      (+11, before the change) moves to the next day, and b5 (+10, after it)
+      doesn't. A fixed +10 offset would get b4 wrong, and a fixed +11 would get b5 wrong.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C1, timezone: Australia/Melbourne}
+          - {clinic_id: C2, timezone: Australia/Perth}
+      - input: ref('stg_booking_events')
+        rows:
+          # Perth 01:00 on 11 Mar
+          - {event_id: e1, booking_id: b3, clinic_id: C2, event_type: booked, occurred_at: "2026-03-01 17:00:00+00", ingested_at: "2026-03-01 17:01:00+00", appointment_start: "2026-03-10 17:00:00+00"}
+          # Melbourne 00:30 on 11 Mar (AEDT, +11)
+          - {event_id: e2, booking_id: b4, clinic_id: C1, event_type: booked, occurred_at: "2026-03-01 13:30:00+00", ingested_at: "2026-03-01 13:31:00+00", appointment_start: "2026-03-10 13:30:00+00"}
+          # Melbourne 23:30 on 6 Apr (AEST, +10)
+          - {event_id: e3, booking_id: b5, clinic_id: C1, event_type: booked, occurred_at: "2026-04-01 13:30:00+00", ingested_at: "2026-04-01 13:31:00+00", appointment_start: "2026-04-06 13:30:00+00"}
+    expect:
+      rows:
+        - {booking_id: b3, clinic_id: C2, appointment_date: "2026-03-11"}
+        - {booking_id: b4, clinic_id: C1, appointment_date: "2026-03-11"}
+        - {booking_id: b5, clinic_id: C1, appointment_date: "2026-04-06"}
+
+  - name: int_bookings_lead_time_measured_in_utc_across_dst
+    description: >
+      Booked at 11:00 AEDT on 4 Apr, appointment at 10:00 AEST on 6 Apr. That's
+      exactly 48 hours apart, so the lead time is 2.0 days. Subtracting local wall-clock
+      times would give 47 hours (1.9583 days) because of the daylight-saving change.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C1, timezone: Australia/Melbourne}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1, booking_id: b6, clinic_id: C1, event_type: booked, occurred_at: "2026-04-04 00:00:00+00", ingested_at: "2026-04-04 00:01:00+00", appointment_start: "2026-04-06 00:00:00+00"}
+    expect:
+      rows:
+        - {booking_id: b6, first_booked_at: "2026-04-04 00:00:00+00", appointment_start_at: "2026-04-06 00:00:00+00", lead_time_days: 2.0}
+
+  - name: int_bookings_outcome
+    description: >
+      b7 has no outcome yet and is still a booking. b8 was cancelled an hour after
+      its start and still counts as cancelled. b9 arrived. b10 has conflicting
+      outcomes: the latest by occurred_at (arrived) wins, even though the
+      cancellation was ingested later.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C2, timezone: Australia/Perth}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1, booking_id: b7,  clinic_id: C2, event_type: booked,    occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e2, booking_id: b8,  clinic_id: C2, event_type: booked,    occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e3, booking_id: b8,  clinic_id: C2, event_type: cancelled, occurred_at: "2026-03-10 03:00:00+00", ingested_at: "2026-03-10 03:01:00+00", appointment_start: null}
+          - {event_id: e4, booking_id: b9,  clinic_id: C2, event_type: booked,    occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e5, booking_id: b9,  clinic_id: C2, event_type: arrived,   occurred_at: "2026-03-10 01:55:00+00", ingested_at: "2026-03-10 01:56:00+00", appointment_start: null}
+          - {event_id: e6, booking_id: b10, clinic_id: C2, event_type: booked,    occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e7, booking_id: b10, clinic_id: C2, event_type: cancelled, occurred_at: "2026-03-09 00:00:00+00", ingested_at: "2026-03-12 00:00:00+00", appointment_start: null}
+          - {event_id: e8, booking_id: b10, clinic_id: C2, event_type: arrived,   occurred_at: "2026-03-10 02:05:00+00", ingested_at: "2026-03-10 02:06:00+00", appointment_start: null}
+    expect:
+      rows:
+        - {booking_id: b7,  outcome: null}
+        - {booking_id: b8,  outcome: cancelled}
+        - {booking_id: b9,  outcome: arrived}
+        - {booking_id: b10, outcome: arrived}
+
+  - name: int_bookings_first_made_is_earliest_booked_event
+    description: >
+      A booking with two booked events was first made at the earlier one by
+      occurred_at (e2), even though e2 was ingested later. Lead time runs from there.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C2, timezone: Australia/Perth}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1, booking_id: b11, clinic_id: C2, event_type: booked, occurred_at: "2026-03-02 02:00:00+00", ingested_at: "2026-03-02 02:01:00+00", appointment_start: "2026-03-12 02:00:00+00"}
+          - {event_id: e2, booking_id: b11, clinic_id: C2, event_type: booked, occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-05 00:00:00+00", appointment_start: "2026-03-12 02:00:00+00"}
+    expect:
+      rows:
+        - {booking_id: b11, first_booked_at: "2026-03-01 02:00:00+00", lead_time_days: 11.0}
+
+  - name: int_bookings_flags_unknown_timezones
+    description: >
+      Without a valid timezone there's no local date, so the booking is flagged
+      for exclusion. The same rule covers a clinic that isn't in clinics.csv (b13),
+      a clinic with no timezone (b14), and a timezone that isn't an IANA name (b15).
+      A bad name must not reach the timezone conversion, because DuckDB fails the
+      whole build on it.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C1, timezone: Australia/Melbourne}
+          - {clinic_id: C3, timezone: null}
+          - {clinic_id: C4, timezone: Mars/Olympus}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1, booking_id: b12, clinic_id: C1,   event_type: booked, occurred_at: "2026-03-01 00:00:00+00", ingested_at: "2026-03-01 00:01:00+00", appointment_start: "2026-03-10 00:00:00+00"}
+          - {event_id: e2, booking_id: b13, clinic_id: C999, event_type: booked, occurred_at: "2026-03-01 00:00:00+00", ingested_at: "2026-03-01 00:01:00+00", appointment_start: "2026-03-10 00:00:00+00"}
+          - {event_id: e3, booking_id: b14, clinic_id: C3,   event_type: booked, occurred_at: "2026-03-01 00:00:00+00", ingested_at: "2026-03-01 00:01:00+00", appointment_start: "2026-03-10 00:00:00+00"}
+          - {event_id: e4, booking_id: b15, clinic_id: C4,   event_type: booked, occurred_at: "2026-03-01 00:00:00+00", ingested_at: "2026-03-01 00:01:00+00", appointment_start: "2026-03-10 00:00:00+00"}
+    expect:
+      rows:
+        - {booking_id: b12, clinic_id: C1,   appointment_date: "2026-03-10", exclusion_reason: null}
+        - {booking_id: b13, clinic_id: C999, appointment_date: null,         exclusion_reason: unknown_timezone}
+        - {booking_id: b14, clinic_id: C3,   appointment_date: null,         exclusion_reason: unknown_timezone}
+        - {booking_id: b15, clinic_id: C4,   appointment_date: null,         exclusion_reason: unknown_timezone}
+
+  - name: int_bookings_no_booked_event_uses_latest_reschedule
+    description: >
+      b16 has reschedules and an outcome but no booked event. It still counts, on
+      the date of its latest reschedule. There's no "first made" time, so its lead
+      time is null and it drops out of the average.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C2, timezone: Australia/Perth}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1, booking_id: b16, clinic_id: C2, event_type: rescheduled, occurred_at: "2026-03-02 00:00:00+00", ingested_at: "2026-03-02 00:01:00+00", appointment_start: "2026-03-12 02:00:00+00"}
+          - {event_id: e2, booking_id: b16, clinic_id: C2, event_type: rescheduled, occurred_at: "2026-03-03 00:00:00+00", ingested_at: "2026-03-03 00:01:00+00", appointment_start: "2026-03-13 02:00:00+00"}
+          - {event_id: e3, booking_id: b16, clinic_id: C2, event_type: arrived,     occurred_at: "2026-03-13 01:58:00+00", ingested_at: "2026-03-13 01:59:00+00", appointment_start: null}
+    expect:
+      rows:
+        - {booking_id: b16, appointment_start_at: "2026-03-13 02:00:00+00", appointment_date: "2026-03-13", first_booked_at: null, lead_time_days: null, outcome: arrived, exclusion_reason: null}
+
+  - name: int_bookings_flags_bookings_with_no_appointment_time
+    description: >
+      b17 has neither a booked nor a rescheduled event, so it has no appointment
+      time and can't be placed on a date. It's flagged for exclusion. With no
+      appointment event, its clinic comes from its latest event.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C2, timezone: Australia/Perth}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1, booking_id: b17, clinic_id: C2, event_type: cancelled, occurred_at: "2026-03-05 00:00:00+00", ingested_at: "2026-03-05 00:01:00+00", appointment_start: null}
+    expect:
+      rows:
+        - {booking_id: b17, clinic_id: C2, appointment_start_at: null, appointment_date: null, outcome: cancelled, exclusion_reason: no_appointment_time}
+
+  - name: int_bookings_clinic_comes_from_final_appointment_event
+    description: >
+      b18 is booked at C1 (Melbourne) and rescheduled at C2 (Perth). The booking
+      belongs to the clinic where its final appointment is, and its local date
+      uses that clinic's timezone.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C1, timezone: Australia/Melbourne}
+          - {clinic_id: C2, timezone: Australia/Perth}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1, booking_id: b18, clinic_id: C1, event_type: booked,      occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 13:30:00+00"}
+          - {event_id: e2, booking_id: b18, clinic_id: C2, event_type: rescheduled, occurred_at: "2026-03-02 00:00:00+00", ingested_at: "2026-03-02 00:01:00+00", appointment_start: "2026-03-12 02:00:00+00"}
+    expect:
+      rows:
+        - {booking_id: b18, clinic_id: C2, appointment_date: "2026-03-12", lead_time_days: 11.0, exclusion_reason: null}
