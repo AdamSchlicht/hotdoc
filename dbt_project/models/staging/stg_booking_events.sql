@@ -10,7 +10,10 @@ typed as (
     select
         cast(event_id as varchar)                as event_id,
         cast(booking_id as varchar)              as booking_id,
-        cast(clinic_id as varchar)               as clinic_id,
+        -- Blank means no clinic. Real IDs are kept exactly as they are.
+        case
+            when trim(cast(clinic_id as varchar)) <> '' then cast(clinic_id as varchar)
+        end                                      as clinic_id,
         -- A variant spelling would otherwise drop out of every count.
         lower(trim(cast(event_type as varchar))) as event_type,
         cast(occurred_at as timestamptz)         as occurred_at,

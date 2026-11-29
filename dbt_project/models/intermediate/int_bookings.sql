@@ -61,8 +61,13 @@ first_made as (
 bookings as (
     select
         first_made.booking_id,
-        -- The appointment happens at the clinic that set its final time.
-        coalesce(final_appointment.clinic_id, latest_event.clinic_id) as clinic_id,
+        -- The appointment happens at the clinic that set its final time. Only a
+        -- booking with no appointment event falls back to its latest event, so a
+        -- blank clinic isn't replaced by another event's clinic.
+        case
+            when final_appointment.booking_id is not null then final_appointment.clinic_id
+            else latest_event.clinic_id
+        end as clinic_id,
         final_appointment.appointment_start_at,
         first_made.first_made_at,
         first_made.has_no_booked_event,
