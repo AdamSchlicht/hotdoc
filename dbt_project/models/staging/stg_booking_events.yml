@@ -62,3 +62,22 @@ unit_tests:
       rows:
         - {event_id: e1, booking_id: b1, event_type: arrived}
         - {event_id: e3, booking_id: b2, event_type: no_show}
+
+  - name: stg_booking_events_blank_clinic_id_is_null
+    description: >
+      A blank or whitespace-only clinic_id means no clinic, so it becomes null and
+      can't match any clinic. A real ID is left exactly as it is.
+    model: stg_booking_events
+    given:
+      - input: source('raw', 'booking_events')
+        format: sql
+        rows: |
+          select 'e1' as event_id, 'b1' as booking_id, '' as clinic_id, null as patient_id, 'booked' as event_type,
+                 '2026-03-01T00:00:00Z' as occurred_at, '2026-03-01T00:01:00Z' as ingested_at, '2026-03-10T00:00:00Z' as appointment_start
+          union all select 'e2', 'b2', '   ', null, 'booked', '2026-03-01T00:00:00Z', '2026-03-01T00:01:00Z', '2026-03-10T00:00:00Z'
+          union all select 'e3', 'b3', 'C1', null, 'booked', '2026-03-01T00:00:00Z', '2026-03-01T00:01:00Z', '2026-03-10T00:00:00Z'
+    expect:
+      rows:
+        - {event_id: e1, clinic_id: null}
+        - {event_id: e2, clinic_id: null}
+        - {event_id: e3, clinic_id: C1}

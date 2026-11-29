@@ -223,3 +223,25 @@ unit_tests:
     expect:
       rows:
         - {booking_id: b18, clinic_id: C2, appointment_date: "2026-03-12", lead_time_days: 11.0, exclusion_reason: null}
+
+  - name: int_bookings_flags_blank_clinic_as_unknown_timezone
+    description: >
+      b20's events have no clinic, so it has no timezone and is flagged for
+      exclusion. b21's booked event (which sets its appointment) has no clinic,
+      but its outcome event does. The rule takes the clinic from the appointment
+      event, so b21 has no clinic either. It isn't quietly moved to the clinic on
+      its outcome.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C1, timezone: Australia/Melbourne}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1, booking_id: b20, clinic_id: null, event_type: booked,  occurred_at: "2026-03-01 00:00:00+00", ingested_at: "2026-03-01 00:01:00+00", appointment_start: "2026-03-10 00:00:00+00"}
+          - {event_id: e2, booking_id: b21, clinic_id: null, event_type: booked,  occurred_at: "2026-03-01 00:00:00+00", ingested_at: "2026-03-01 00:01:00+00", appointment_start: "2026-03-10 00:00:00+00"}
+          - {event_id: e3, booking_id: b21, clinic_id: C1,   event_type: arrived, occurred_at: "2026-03-10 00:05:00+00", ingested_at: "2026-03-10 00:06:00+00", appointment_start: null}
+    expect:
+      rows:
+        - {booking_id: b20, clinic_id: null, appointment_date: null, exclusion_reason: unknown_timezone}
+        - {booking_id: b21, clinic_id: null, appointment_date: null, exclusion_reason: unknown_timezone}
