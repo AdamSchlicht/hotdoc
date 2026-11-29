@@ -10,7 +10,7 @@ never patient identifiers.
 import csv
 import sys
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import available_timezones, ZoneInfo
 
@@ -25,8 +25,21 @@ APPOINTMENT_EVENTS = {"booked", "rescheduled"}
 
 
 def ts(value):
+    # An unparseable timestamp counts as empty.
     value = (value or "").strip()
-    return datetime.fromisoformat(value.replace("Z", "+00:00")) if value else None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")) if value else None
+    except ValueError:
+        return None
+
+
+EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
+
+
+def nulls_first(value):
+    # Sort key that puts None before every real time. Sorting ascending and
+    # taking the last item then never picks an unparseable time over a real one.
+    return (value is not None, value or EARLIEST)
 
 
 def load_events():
@@ -50,14 +63,16 @@ def dedupe(events):
     kept = {}
     for e in events:
         key = (e["booking_id"], e["event_type"], e["occurred_at"], e["appointment_start"])
-        rank = (e["ingested_at"], e["event_id"])
-        if key not in kept or rank < (kept[key]["ingested_at"], kept[key]["event_id"]):
+        # Keep the first ingested; an unparseable ingested_at ranks last.
+        rank = (e["ingested_at"] is None, e["ingested_at"] or EARLIEST, e["event_id"])
+        old = kept.get(key)
+        if old is None or rank < (old["ingested_at"] is None, old["ingested_at"] or EARLIEST, old["event_id"]):
             kept[key] = e
     return list(kept.values())
 
 
 def order(e):
-    return (e["occurred_at"], e["ingested_at"], e["event_id"])
+    return (*nulls_first(e["occurred_at"]), *nulls_first(e["ingested_at"]), e["event_id"])
 
 
 def load_timezones():
@@ -68,6 +83,8 @@ def load_timezones():
     with open(DATA / "clinics.csv", newline="") as f:
         for row in csv.DictReader(f):
             name = (row["timezone"] or "").strip()
+            if not (row["clinic_id"] or "").strip():
+                continue  # no clinic ID: can't match any booking
             names[row["clinic_id"]].update([name] if name else [])
     return {
         clinic: ZoneInfo(next(iter(n))) if len(n) == 1 and next(iter(n)) in valid else None
@@ -98,9 +115,13 @@ def compute():
         if zone is None:
             excluded["unknown_timezone"] += 1
             continue
-        booked = [e for e in events if e["event_type"] == "booked"]
-        first_made = booked[0]["occurred_at"] if booked else events[0]["occurred_at"]
-        approximated += not booked
+        booked_times = [e["occurred_at"] for e in events if e["event_type"] == "booked" and e["occurred_at"]]
+        known_times = [e["occurred_at"] for e in events if e["occurred_at"]]
+        if not known_times:
+            excluded["no_first_made_time"] += 1
+            continue
+        first_made = min(booked_times) if booked_times else min(known_times)
+        approximated += not booked_times
 
         day = days[(clinic, start.astimezone(zone).date().isoformat())]
         day["total"] += 1

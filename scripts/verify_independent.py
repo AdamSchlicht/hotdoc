@@ -7,10 +7,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "output", "verify_independent.csv")
 
 def ts(s):
-    s = s.strip()
+    s = (s or "").strip()
     if not s:
         return None
-    return datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(timezone.utc)
+    try:
+        return datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(timezone.utc)
+    except ValueError:
+        return None  # unparseable counts as empty
+
+LOW = datetime.min.replace(tzinfo=timezone.utc)
+def nf(v):
+    # None sorts before any real time, so the "latest" (last) is never unparseable
+    return (v is not None, v or LOW)
 
 # clinics -> tz (None when empty, invalid, or conflicting across duplicate rows)
 # Names are checked against available_timezones() because ZoneInfo() alone is
@@ -19,6 +27,8 @@ VALID = available_timezones()
 names = defaultdict(set)
 with open(os.path.join(ROOT, "data/clinics.csv"), newline="") as f:
     for r in csv.DictReader(f):
+        if not (r["clinic_id"] or "").strip():
+            continue  # blank clinic_id rows are dropped
         name = (r["timezone"] or "").strip()
         if name:
             names[r["clinic_id"]].add(name)
@@ -32,10 +42,11 @@ seen = {}
 with open(os.path.join(ROOT, "data/booking_events.csv"), newline="") as f:
     for r in csv.DictReader(f):
         e = (r["booking_id"], r["event_type"].strip().lower(), ts(r["occurred_at"]),
-             ts(r["appointment_start"]) if r["appointment_start"].strip() else None,
+             ts(r["appointment_start"]),
              ts(r["ingested_at"]), r["event_id"], r["clinic_id"])
         key = (e[0], e[1], e[2], e[3])
-        if key not in seen or (e[4], e[5]) < (seen[key][4], seen[key][5]):
+        rank = lambda x: (x[4] is None, x[4] or LOW, x[5])  # first ingested; unparseable last
+        if key not in seen or rank(e) < rank(seen[key]):
             seen[key] = e
 
 bk = defaultdict(list)
@@ -44,7 +55,7 @@ for e in seen.values():
 
 agg = defaultdict(lambda: dict(t=0, c=0, a=0, n=0, lead=0.0))
 for b, evs in bk.items():
-    evs.sort(key=lambda e: (e[2], e[4], e[5]))
+    evs.sort(key=lambda e: (*nf(e[2]), *nf(e[4]), e[5]))
     appts = [e for e in evs if e[1] in ("booked", "rescheduled")]
     if not appts or appts[-1][3] is None:
         continue
@@ -54,9 +65,12 @@ for b, evs in bk.items():
     if z is None:
         continue
     date = last[3].astimezone(z).date().isoformat()
-    booked = [e for e in evs if e[1] == "booked"]
-    first = booked[0] if booked else evs[0]
-    lead = (last[3] - first[2]).total_seconds() / 86400
+    booked = [e[2] for e in evs if e[1] == "booked" and e[2] is not None]
+    known = [e[2] for e in evs if e[2] is not None]
+    if not known:
+        continue  # no first-made time: excluded
+    first = min(booked) if booked else min(known)
+    lead = (last[3] - first).total_seconds() / 86400
     outs = [e for e in evs if e[1] in ("cancelled", "arrived", "no_show")]
     g = agg[(clinic, date)]
     g["t"] += 1
