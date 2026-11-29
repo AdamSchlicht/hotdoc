@@ -2,6 +2,30 @@
 
 ## How I approached it
 
+I ran it as a small version of a spec, test, build, verify loop, with me making the decisions and the agent doing the work. I used Claude Code with (Opus 5.5 at high effort) for the main session, because the task is mostly judgement, and Sonnet for the independent check, so a different model reviewed the work.
+
+**Setup** 
+
+- `CLAUDE.md` with working rules: profile before modelling, give me options and let me decide, write tests first, never weaken a test to make it pass, nothing hard-coded to this dataset, and no patient identifiers.
+- Two reusable skills. `profile-source` checks raw data against its data dictionary and reports without fixing. `verify-metrics` recomputes the output independently and diffs it.
+- A Stop hook, so the agent can't finish a turn while the build, the dbt tests or `check_output.py` fail.
+
+**The loop**
+
+1. **Plan.** The agent summarised the task and listed ambiguities, with no code. I corrected one misreading, then left the ambiguities open until I had data.
+2. **Profile.** `/profile-source` wrote `docs/profiling.md`. The data was mostly clean, with four real problems: re-delivered events, late-arriving events, an unknown clinic, and timezones with a daylight-saving change inside the range.
+3. **Decide.** For each issue the agent gave options and a recommendation. I made the calls, and they're recorded below with the number of bookings each affects.
+4. **Tests first.** The agent wrote dbt unit tests for each decision. I checked every expected value by hand before anything ran. dbt-duckdb can't build a normal fixture from a CSV-backed source, which the agent confirmed in a scratch copy first, so the staging tests use SQL fixtures with explicit types.
+5. **Build.** In layers: staging cleans and types the raw data, `int_bookings` rebuilds one row per booking, and the mart aggregates. Excluded or approximated bookings go to `booking_exceptions` with a reason, so nothing disappears silently.
+6. **Verify.** An independent recalculation, a check that the comparison catches deliberate errors, and my own hand trace (see below).
+
+**Where I overrode the agent.**
+
+- **Blank lead times.** It recommended leaving `avg_lead_time_days` null if every booking on a clinic date had no booked event. That would fail `check_output.py` on a dataset with this case, and small clinics often have one or two bookings a day. I chose a documented lower bound (the earliest known event), flagged in `booking_exceptions`, because the output contract is what downstream users rely on.
+- **Unknown clinics.** Its first rule only covered a clinic missing from `clinics.csv`. I extended it to blank and invalid timezones.
+- **Error-level tests on input data.** These became warnings, with the model handling the case.
+
+**The hook changed during the session.** It first fired during planning, before my first commit. The agent recognised the failure as expected and didn't write code to get past it as I specified in `CLAUDE.md`. I changed the hook to run only when build files change. Later the agent found another gap. Committing red tests meant nothing was uncommitted, so the hook skipped a broken build. The hook now records the last green run and checks whenever the code moves past it.
 
 ## Judgement calls and assumptions
 
@@ -29,12 +53,34 @@ The full profiling is in `docs/profiling.md`. These rules, together with the col
 
 - **Late cancellations.** Should a cancellation made at or after the appointment start count as a cancellation or as a no-show? I've counted it as `cancelled`, as the event says. If product treats very late cancellations as no-shows, that changes both `cancelled` and `no_show_rate`.
 
-
 ## Where the AI got it wrong, and how I caught it
 
+1. **It assumed every booking has an outcome.** Its kickoff summary described bookings as split into cancelled, attended and no-show. The README only requires the three to add up to no more than the total. I caught it reviewing the summary.
+2. **Its unknown clinic rule was too narrow, and the gap would have crashed the build.** The first rule and test only covered a clinic missing from `clinics.csv`. I asked for blank and invalid timezones too. The agent confirmed that an invalid IANA name makes DuckDB fail the whole build, so a single typo in another dataset's `clinics.csv` would have broken `run.py`. The model now checks names against DuckDB's timezone list first.
+3. **It added error-level tests on input data without being asked.** A `unique` / `not_null` test on clinics at error level would fail `run.py` on any dataset with a duplicate or blank clinic row. Input-data tests are now warnings, and the model handles the case. Only contract tests on the output fail the build.
+4. **Its first verification wasn't independent.** The session that wrote the model also wrote the checker, so a misreading of the spec could be in both. The agent flagged this itself. I had a fresh Sonnet agent, given only README.md, NOTES.md and the raw data, write a new check without seeing the models.
+5. **The independent agent made its own mistakes, caught by the main agent.** It wrote its output to the wrong folder. It described excluded bookings as silently dropped, though they're in `booking_exceptions`. And its timezone check ignored case on macOS, while the model checks exactly.
+6. **My own tooling had a gap.** My Stop hook skipped whenever nothing was uncommitted, so committing red tests meant a broken build went unchecked. The agent spotted it, and the hook now tracks the last green run.
 
 ## How I checked the numbers
 
+- **Unit tests for every rule.** I checked each expected value by hand before running anything.
+- **An independent recalculation.** A fresh Sonnet agent wrote `scripts/verify_independent.py` in plain Python working only from the README, these notes and the raw data. It matches the dbt output on all 536 rows, in every column.
+- **Checking that the check works.** I broke the checker on purpose to make sure the comparison catches real errors:
+  - ordering by `ingested_at` gives 409 of 536 rows wrong
+  - using UTC dates gives 336 wrong, plus 62 clinic-dates that shouldn't exist
+  - skipping de-duplication changes nothing, because every metric is worked out once per booking (earliest booked event, latest reschedule, latest outcome), and an exact copy can't change those. De-duplication still matters for the data-quality tests, and for anything that counts events.
+- **Tracing bookings by hand.** I traced three of the  bookings from their raw events to `int_bookings`: [results].
+- **Exceptions.** 48 bookings are excluded, all at C999 (unknown clinic). None have an approximated lead time or no appointment time in this dataset.
+- **A clean clone.** A fresh clone with a new virtual environment runs `run.py` and `check_output.py` cleanly: 34 tests pass, 1 warning (the excluded C999 bookings), 536 rows across 12 clinics, and an output identical to my working copy.
 
 ## What I'd do with another hour
 
+I'd spend it fixing problems at the source rather than adding more code here:
+
+- **Fix the feed upstream.** Take the specific findings to the team that owns ingestion: 166 re-delivered events, and events arriving up to 35 days late. Get C999 added to the clinic reference data so its 48 bookings flow through. Get product's answer on late cancellations.
+- **Add a data contract on the event feed,** so duplicates, unknown event types and unknown clinics are caught where they arrive, not in every downstream model.
+- **Run the same checks in CI.** The Stop hook becomes a GitHub Actions job running the build, the tests and the independent check on every pull request, whether a person or an agent raised it.
+- **Monitor it in production.** Alert when the exception count, duplicate rate or late-arrival lag jumps, and add a freshness check on `ingested_at`.
+- **Make the model incremental** once volume justifies it, with a reprocessing window wide enough for late events. 35 days is the longest seen here.
+- **Agree the timezone rules across engines,** so the SQL and the Python checks can't disagree on unusual names.
