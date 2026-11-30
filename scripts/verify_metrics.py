@@ -76,18 +76,20 @@ def order(e):
 
 
 def load_timezones():
-    # A clinic listed more than once is one clinic. Copies that disagree on
-    # (non-empty) timezone leave it unknown.
-    valid = available_timezones()
+    # Timezones match the IANA list ignoring case and whitespace, using the
+    # list's spelling. A clinic listed more than once is one clinic. Copies that
+    # disagree (on the corrected name, or on the name as given if it isn't on
+    # the list) leave it unknown. Empty copies don't count as disagreeing.
+    canonical = {name.lower(): name for name in available_timezones()}
     names = defaultdict(set)
     with open(DATA / "clinics.csv", newline="") as f:
         for row in csv.DictReader(f):
             name = (row["timezone"] or "").strip()
             if not (row["clinic_id"] or "").strip():
                 continue  # no clinic ID: can't match any booking
-            names[row["clinic_id"]].update([name] if name else [])
+            names[row["clinic_id"]].update([canonical.get(name.lower(), name)] if name else [])
     return {
-        clinic: ZoneInfo(next(iter(n))) if len(n) == 1 and next(iter(n)) in valid else None
+        clinic: ZoneInfo(next(iter(n))) if len(n) == 1 and next(iter(n)) in canonical.values() else None
         for clinic, n in names.items()
     }
 

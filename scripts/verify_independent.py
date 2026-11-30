@@ -21,9 +21,10 @@ def nf(v):
     return (v is not None, v or LOW)
 
 # clinics -> tz (None when empty, invalid, or conflicting across duplicate rows)
-# Names are checked against available_timezones() because ZoneInfo() alone is
-# case-insensitive on some filesystems, and NOTES.md says the check is exact.
-VALID = available_timezones()
+# Names match the IANA list ignoring case and whitespace, and the list's spelling
+# is used. The lookup goes through available_timezones(), not ZoneInfo() alone,
+# so the behaviour doesn't depend on whether the filesystem is case-sensitive.
+CANON = {n.lower(): n for n in available_timezones()}
 names = defaultdict(set)
 with open(os.path.join(ROOT, "data/clinics.csv"), newline="") as f:
     for r in csv.DictReader(f):
@@ -31,10 +32,12 @@ with open(os.path.join(ROOT, "data/clinics.csv"), newline="") as f:
             continue  # blank clinic_id rows are dropped
         name = (r["timezone"] or "").strip()
         if name:
-            names[r["clinic_id"]].add(name)
+            # an invalid name stays as given, so it still conflicts with a valid copy
+            names[r["clinic_id"]].add(CANON.get(name.lower(), name))
         else:
             names[r["clinic_id"]]
-tzs = {c: ZoneInfo(next(iter(n))) if len(n) == 1 and next(iter(n)) in VALID else None
+tzs = {c: ZoneInfo(next(iter(n))) if len(n) == 1 and next(iter(n)).lower() in CANON
+       and CANON[next(iter(n)).lower()] == next(iter(n)) else None
        for c, n in names.items()}
 
 # read events, dropping patient_id immediately
