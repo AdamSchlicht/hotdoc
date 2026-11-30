@@ -146,7 +146,7 @@
   I'm still waiting on your go-ahead for step 0 (create a branch) and step 1
   (/profile-source).
 
-✻ Cooked for 2m 9s · done 1:38 PM
+✻ Cooked for 2m 9s · done Sunday 1:38 PM
 
 ※ recap: We're building the clinic_daily_metrics dbt mart, and I've finished reading the project and proposing a plan with open questions. Next, once you say go, I'll create a branch and run /profile-source on the raw data. (disable recaps in /config)
 
@@ -334,7 +334,7 @@
   NOTES.md and draft the unit tests with their expected output for you to
   review.
 
-✻ Baked for 3m 0s · done 1:57 PM
+✻ Baked for 3m 0s · done Sunday 1:57 PM
 
 ❯ 1. Agree. Make sure there's a test for a duplicated outcome event since       
   appointment_start is always null and null != null. 2. Agree. 3. Agree. 4.     
@@ -670,7 +670,7 @@
   normalisation, whether to add rules for the two quirks with no handling rule
   yet, and approval of the expected outputs.
 
-✻ Churned for 4m 12s · done 2:17 PM
+✻ Churned for 4m 12s · done Sunday 2:17 PM
 
 ❯ Before continuing can you show me the lead times of each booking so I can     
   verify the numbers? For the unkown clinic test, let's make the rule that we   
@@ -1177,7 +1177,7 @@
 
   Which option do you want for (1)? Once you decide, I'll write the four models.
 
-✻ Cooked for 6m 14s · done 2:36 PM
+✻ Cooked for 6m 14s · done Sunday 2:36 PM
 
 ❯ For 1 let's go with b but flag the bookings in the exceptions table with      
   "approximated lead time". check_output.py is the contract that downstream     
@@ -1925,7 +1925,7 @@
 
   Tell me if you'd rather drop either.
 
-✻ Cooked for 4m 19s · done 2:48 PM
+✻ Cooked for 4m 19s · done Sunday 2:48 PM
 
 ※ recap: We're building clinic_daily_metrics; the model is committed, passes every test, and matches my independent Python recalculation on all 536 rows. Next, tell me whether to keep the two small additions I made: the clinic uniqueness test and trimming clinic timezones. (disable recaps in /config)
 
@@ -2372,7 +2372,7 @@
   including both independent checks. I'll also update the agent's script for
   duplicate clinics so it stays comparable.
 
-✻ Churned for 2m 25s · done 3:01 PM
+✻ Churned for 2m 25s · done Sunday 3:01 PM
 
 ❯ Looks good. AAlso make sure the not_null error test is on the stg_clinigs,    
   not the raw clinics source. Confirm a booking with a blank clinic_id ends up  
@@ -2805,7 +2805,7 @@
 ⏺ API Error: The response stopped arriving. The response above may be 
   incomplete.
 
-✻ Brewed for 6m 5s · done 3:11 PM
+✻ Brewed for 6m 5s · done Sunday 3:11 PM
 
 ❯ /export                                                                       
   ⎿  Conversation exported to:
@@ -2859,7 +2859,7 @@
   tracked. README asks for the transcript, so it probably belongs in the
   submission, but I won't commit it unless you ask.
 
-✻ Brewed for 25s · done 3:36 PM
+✻ Brewed for 25s · done Sunday 3:36 PM
 
 ❯ 1. agree. 2. agree. 3. agree. 4. one more case: if none of a bookings events  
   has a parseable occured_at, there's no first made time so its lead rtime is   
@@ -3633,7 +3633,7 @@
   tree is clean. That commit came before these changes, so if transcript.txt
   should include this part of the session, it needs another export.
 
-✻ Baked for 3m 46s · done 3:44 PM
+✻ Baked for 3m 46s · done Sunday 3:44 PM
 
 ❯ export the transcript from this conversation and overwrite the existing       
   transcript. Then commit everything including the transcripts and notes        
@@ -3658,4 +3658,907 @@
   Your NOTES.md is identical to what was committed in e803616. If you've been
   editing it in the IDE, save it before I commit.
 
-✻ Cogitated for 9s · done 3:45 PM
+✻ Cogitated for 9s · done Sunday 3:45 PM
+
+❯ /export transcript.txt                                                        
+  ⎿  Conversation exported to:
+     /Users/adamschlicht/Documents/GitHub/hotdoc/transcript.txt
+
+❯ Done                                                                          
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ None of the 6,035 real patient IDs are in the transcript, but the file is
+  untracked, so the earlier commit must have saved it under another name. I'm
+  checking that before committing so there aren't two copies.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I'm moving the new export over docs/claude-session-transcript.txt as you
+  asked, after checking it holds everything in the old file and that nothing
+  links to that path.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Bash(mv transcript.txt docs/claude-session-transcript.txt && git add -A && git
+      status --short && git commit -q -F - <<'EOF'
+      Update the session transcript to cover th…)
+  ⎿  M  docs/claude-session-transcript.txt
+     08fc44c Update the session transcript to cover the whole conversation
+     tree clean
+  ⎿  2 files changed (binary, mode only or too large to show)
+
+⏺ The new transcript is committed (08fc44c) and the working tree is clean.
+
+  - Transcript: your export went to transcript.txt in the repo root, but the
+    transcript you committed earlier is docs/claude-session-transcript.txt. To
+    overwrite it, as you asked, I moved the new export to that path. The new one
+    starts exactly the same and is longer (3,660 lines against 2,807), so it
+    covers the whole conversation. There's now only one transcript, and nothing
+    else links to the old path.
+  - Patient IDs: none of the 6,035 real patient IDs in data/booking_events.csv
+    appear in the transcript. The only patient IDs in it are the made-up ones
+    from the scratch tests (p_test, p_x).
+  - NOTES.md: it had no unsaved changes, so it's still the version from your
+    commit e803616, plus the rule updates I committed earlier. If you've edited
+    it in the IDE since, it isn't saved to disk yet. Save it and I'll commit it.
+
+✻ Worked for 27s · done Sunday 3:46 PM
+
+※ recap: You're building and checking the clinic_daily_metrics dbt model for the take-home, and the full transcript is now committed with everything green. Next, review NOTES.md and save any unsaved edits so I can commit them.
+
+❯ I've made some changes to notes.md. Double check if for me and commit         
+  ⎿  1 skill available
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+⏺ I've committed nothing, because there was nothing new to commit. NOTES.md on
+  disk is identical to the committed version (git status is clean), so your
+  changes are probably still unsaved in the IDE. Save the file and I'll diff it
+  and commit it.
+
+  I did go through the version on disk now. Most of it checks out against the
+  session and the repo: the override list, the counts (166, 484, 171, 48, 536),
+  the mismatch numbers from deliberately breaking the checker (409, 336 + 62)
+  and the hook story. These are the problems I found:
+
+  Needs fixing
+  1. Line 76 still has a placeholder: "I traced three of the  bookings …
+     [results]". It also has a double space.
+  2. Line 78 is out of date. It says 34 tests pass. Since the robustness fixes
+     it's 41 passing plus 1 warning. I also haven't seen a fresh-clone run in
+     this session. If that line is from your own run, it needs redoing against
+     the current code. I can do the clone check in the scratchpad if you want:
+     it needs pip install, so it needs network access.
+  3. Line 65 blames the independent agent for something that was my mistake. It
+     wrote its output to my scratchpad because my prompt told it to. Only the
+     other two points (the "silently dropped" description and the
+     case-insensitive timezone check) were its own errors.
+
+  Worth tightening
+  4. Lines 26 and 63 say input-data tests are all warnings now. One error-level
+  test is still there: not_null on stg_clinics.clinic_id, which you asked to
+  keep. Staging now drops blank IDs first, so it can't fail on input data; it
+  only guards the model's own filter. "Only contract tests on the output fail
+  the build" is still slightly overstated.
+  5. Line 66 says "my own tooling had a gap." The
+  skip-when-nothing-is-uncommitted logic was my proposal, which you approved.
+  You can keep it as yours, but it's fairer to say the agent proposed it and
+  later caught the gap in it.
+  6. Line 18 says the staging tests use "SQL fixtures with explicit types." They
+  actually feed the timestamps as plain strings, the way the raw CSV holds
+  them, and staging parses them. "SQL fixtures" alone is accurate.
+  7. Line 5 has a stray bracket: "with (Opus 5.5 at high effort)".
+
+  Do you want me to make fixes 3–7 once you've saved? Items 1 and 2 need your
+  hand-trace results and a decision on the clean-clone check.
+
+✻ Brewed for 42s · done 6:52 PM
+
+※ recap: The clinic metrics model is built, verified and committed, and I'm now reviewing your NOTES.md edits. They aren't saved to disk yet, so please save the file and I'll diff it, apply the fixes I listed and commit.
+
+❯ yes please                                                                    
+  ⎿  ⧉ Selected 1 lines from NOTES.md in Visual Studio Code
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ The bracket fix and the [results] removal are saved, so I'm now applying fixes
+  3–6, capitalising "Sonnet", and cleaning up the double space.
+
+⏺ Bash(.venv/bin/python - <<'EOF'
+      p='NOTES.md'…)
+  ⎿   NOTES.md | 14 +++++++-------
+      1 file changed, 7 insertions(+), 7 deletions(-)
+  ⎿  Updated NOTES.md (+7 -7)
+      2  
+      3  ## How I approached it
+      4  
+      5 -I ran it as a small version of a spec, test, build, verify loop,
+        - with me making the decisions and the agent doing the work. I us
+        -ed Claude Code with Opus 5.5 at high effort for the main session
+        -, because the task is mostly judgement, and sonnet for the indep
+        -endent check, so a different model reviewed the work.           
+      5 +I ran it as a small version of a spec, test, build, verify loop,
+        + with me making the decisions and the agent doing the work. I us
+        +ed Claude Code with Opus 5.5 at high effort for the main session
+        +, because the task is mostly judgement, and Sonnet for the indep
+        +endent check, so a different model reviewed the work.           
+      6  
+      7  **Setup** 
+      8  
+     ...
+      15  1. **Plan.** The agent summarised the task and listed ambiguiti
+          es, with no code. I corrected one misreading, then left the amb
+          iguities open until I had data.
+      16  2. **Profile.** `/profile-source` wrote `docs/profiling.md`. Th
+          e data was mostly clean, with four real problems: re-delivered 
+          events, late-arriving events, an unknown clinic, and timezones 
+          with a daylight-saving change inside the range.
+      17  3. **Decide.** For each issue the agent gave options and a reco
+          mmendation. I made the calls, and they're recorded below with t
+          he number of bookings each affects.
+      18 -4. **Tests first.** The agent wrote dbt unit tests for each dec
+         -ision. I checked every expected value by hand before anything r
+         -an. dbt-duckdb can't build a normal fixture from a CSV-backed s
+         -ource, which the agent confirmed in a scratch copy first, so th
+         -e staging tests use SQL fixtures with explicit types.          
+      18 +4. **Tests first.** The agent wrote dbt unit tests for each dec
+         +ision. I checked every expected value by hand before anything r
+         +an. dbt-duckdb can't build a normal fixture from a CSV-backed s
+         +ource, which the agent confirmed in a scratch copy first, so th
+         +e staging tests use SQL fixtures that pass timestamps as plain 
+         +strings, the way the raw CSV holds them.                       
+      19  5. **Build.** In layers: staging cleans and types the raw data,
+           `int_bookings` rebuilds one row per booking, and the mart aggr
+          egates. Excluded or approximated bookings go to `booking_except
+          ions` with a reason, so nothing disappears silently.
+      20  6. **Verify.** An independent recalculation, a check that the c
+          omparison catches deliberate errors, and my own hand trace (see
+           below).
+      21  
+     ...
+      23  
+      24  - **Blank lead times.** It recommended leaving `avg_lead_time_d
+          ays` null if every booking on a clinic date had no booked event
+          . That would fail `check_output.py` on a dataset with this case
+          , and small clinics often have one or two bookings a day. I cho
+          se a documented lower bound (the earliest known event), flagged
+           in `booking_exceptions`, because the output contract is what d
+          ownstream users rely on.
+      25  - **Unknown clinics.** Its first rule only covered a clinic mis
+          sing from `clinics.csv`. I extended it to blank and invalid tim
+          ezones.
+      26 -- **Error-level tests on input data.** These became warnings, w
+         -ith the model handling the case.                               
+      26 +- **Error-level tests on input data.** These became warnings, w
+         +ith the model handling the case. The one error-level test left 
+         +on input, `not_null` on `stg_clinics.clinic_id`, now guards the
+         + model's own filter: staging drops blank IDs first, so input da
+         +ta can't fail it.                                              
+      27  
+      28  **The hook changed during the session.** It first fired during 
+          planning, before my first commit. The agent recognised the fail
+          ure as expected and didn't write code to get past it as I speci
+          fied in `CLAUDE.md`. I changed the hook to run only when build 
+          files change. Later the agent found another gap. Committing red
+           tests meant nothing was uncommitted, so the hook skipped a bro
+          ken build. The hook now records the last green run and checks w
+          henever the code moves past it.
+      29  
+     ...
+      60  
+      61  1. **It assumed every booking has an outcome.** Its kickoff sum
+          mary described bookings as split into cancelled, attended and n
+          o-show. The README only requires the three to add up to no more
+           than the total. I caught it reviewing the summary.
+      62  2. **Its unknown clinic rule was too narrow, and the gap would 
+          have crashed the build.** The first rule and test only covered 
+          a clinic missing from `clinics.csv`. I asked for blank and inva
+          lid timezones too. The agent confirmed that an invalid IANA nam
+          e makes DuckDB fail the whole build, so a single typo in anothe
+          r dataset's `clinics.csv` would have broken `run.py`. The model
+           now checks names against DuckDB's timezone list first.
+      63 -3. **It added error-level tests on input data without being ask
+         -ed.** A `unique` / `not_null` test on clinics at error level wo
+         -uld fail `run.py` on any dataset with a duplicate or blank clin
+         -ic row. Input-data tests are now warnings, and the model handle
+         -s the case. Only contract tests on the output fail the build.  
+      63 +3. **It added error-level tests on input data without being ask
+         +ed.** A `unique` / `not_null` test on clinics at error level wo
+         +uld fail `run.py` on any dataset with a duplicate or blank clin
+         +ic row. Input-data tests are now warnings, and the model handle
+         +s the case. The tests that can fail the build are the unit test
+         +s, the output contract tests, and a `not_null` on `stg_clinics`
+         + that only checks the model's own filter.                      
+      64  4. **Its first verification wasn't independent.** The session t
+          hat wrote the model also wrote the checker, so a misreading of 
+          the spec could be in both. The agent flagged this itself. I had
+           a fresh Sonnet agent, given only README.md, NOTES.md and the r
+          aw data, write a new check without seeing the models.
+      65 -5. **The independent agent made its own mistakes, caught by the
+         - main agent.** It wrote its output to the wrong folder. It desc
+         -ribed excluded bookings as silently dropped, though they're in 
+         -`booking_exceptions`. And its timezone check ignored case on ma
+         -cOS, while the model checks exactly.                           
+      66 -6. **My own tooling had a gap.** My Stop hook skipped whenever 
+         -nothing was uncommitted, so committing red tests meant a broken
+         - build went unchecked. The agent spotted it, and the hook now t
+         -racks the last green run.                                      
+      65 +5. **The independent agent made its own mistakes, caught by the
+         + main agent.** It described excluded bookings as silently dropp
+         +ed, though they're in `booking_exceptions`. And its timezone ch
+         +eck ignored case on macOS, while the model checks exactly. (Its
+         + script also wrote output to a session scratchpad path, but tha
+         +t was the main agent's prompt, not the independent agent's mist
+         +ake. The main agent moved it to `output/`.)                    
+      66 +6. **The tooling had a gap.** The agent proposed, and I approve
+         +d, a change to the Stop hook so it skipped whenever nothing was
+         + uncommitted. Committing red tests then meant a broken build we
+         +nt unchecked. The agent spotted its own gap, and the hook now t
+         +racks the last green run.                                      
+      67  
+      68  ## How I checked the numbers
+      69  
+     ...
+      73    - ordering by `ingested_at` gives 409 of 536 rows wrong
+      74    - using UTC dates gives 336 wrong, plus 62 clinic-dates that 
+          shouldn't exist
+      75    - skipping de-duplication changes nothing, because every metr
+          ic is worked out once per booking (earliest booked event, lates
+          t reschedule, latest outcome), and an exact copy can't change t
+          hose. De-duplication still matters for the data-quality tests, 
+          and for anything that counts events.
+     … 5 more lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I've committed your two saved edits and fixes 3–7 together (88d0895).
+
+  - Item 3, the independent agent: it no longer gets the blame for the
+    scratchpad path. That came from my prompt, and NOTES now says so.
+  - Item 4, error-level tests: both places now mention the one error-level test
+    that's left, not_null on stg_clinics. They also explain it can't fail on
+    input data, because staging drops blank IDs first.
+  - Item 5, the hook: NOTES now says the skip-when-nothing-is-uncommitted logic
+    was my proposal, which you approved, and that I later found the gap in it.
+  - Item 6, the fixtures: the staging tests are now described as SQL fixtures
+    that pass timestamps as plain strings.
+  - Smaller fixes: "Sonnet" is capitalised, and the double space left after you
+    removed the placeholder is gone. That line now reads "I traced three
+    bookings with late-arriving events…".
+
+  Line 78 still says 34 tests pass; the current build passes 41, plus 1 warning.
+  I left it alone because it describes a fresh-clone run, and I can't confirm
+  that number without redoing the run. Do you want me to run a clean clone with
+  a new virtual environment in the scratchpad and update the line? It needs
+  network access for pip install.
+✻ Brewed for 46s · done 6:58 PM
+
+❯ yep                                                                           
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The clean clone installed at the pinned versions. Running the pipeline there,
+  the way a grader would.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ The clean clone is green. I'm updating line 78 with exact figures: dbt's
+  "PASS=41" counts the 5 models as well as the tests.
+
+⏺ Bash(.venv/bin/python - <<'EOF'
+      p='NOTES.md'…)
+  ⎿  c74bb34 Update the clean-clone result in NOTES.md to the current build
+  ⎿  Updated NOTES.md (+1 -1)
+      75    - skipping de-duplication changes nothing, because every metr
+          ic is worked out once per booking (earliest booked event, lates
+          t reschedule, latest outcome), and an exact copy can't change t
+          hose. De-duplication still matters for the data-quality tests, 
+          and for anything that counts events.
+      76  - **Tracing bookings by hand.** I traced three bookings with la
+          te-arriving events from their raw events to `int_bookings`.
+      77  - **Exceptions.** 48 bookings are excluded, all at C999 (unknow
+          n clinic). None have an approximated lead time or no appointmen
+          t time in this dataset.
+      78 -- **A clean clone.** A fresh clone with a new virtual environme
+         -nt runs `run.py` and `check_output.py` cleanly: 34 tests pass, 
+         -1 warning (the excluded C999 bookings), 536 rows across 12 clin
+         -ics, and an output identical to my working copy.               
+      78 +- **A clean clone.** A fresh clone with a new Python 3.12 virtu
+         +al environment, installed from `requirements.txt`, runs `run.py
+         +` and `check_output.py` cleanly. All 5 models build, all 22 uni
+         +t tests pass, and 13 of the 14 data tests pass. The 14th is a w
+         +arning: the 48 excluded C999 bookings. The output is 536 rows a
+         +cross 12 clinics, byte-identical to my working copy.           
+      79  
+      80  ## What I'd do with another hour
+      81  
+
+⏺ A fresh clone of the repo builds cleanly, and I've updated the clean-clone
+  line in NOTES.md with the real result (c74bb34).
+
+  I cloned the repo into the scratchpad, made a new Python 3.12 virtual
+  environment, installed requirements.txt (dbt-core 1.12.7, dbt-duckdb 1.11.1,
+  duckdb 2.0.1), then ran the commands a grader would:
+
+  - run.py: passes. All 5 models build, all 22 unit tests pass, and 13 of the 14
+    data tests pass. The 14th is the expected warning about the 48 excluded
+    C999 bookings.
+  - check_output.py: passes, with 536 rows across 12 clinics.
+  - Output: byte-identical to the working copy's clinic_daily_metrics.csv, and
+    verify_metrics.py matches on all 536 rows.
+
+  The old line said "34 tests pass". It was out of date, and that figure also
+  counted the models as tests. The line now gives the counts separately.
+
+  The working tree is clean.
+
+✻ Cogitated for 52s · done 6:59 PM
+
+※ recap: We're building the clinic_daily_metrics dbt take-home, and it's finished: tests, checks and a fresh-clone run all pass, and NOTES.md is updated and committed. Next, you could re-export the transcript to cover this last part, then submit.
+
+❯ CHange the tomezone rule. match each clinic's timezone to DuckDBs IANA list   
+  ignoring case and surrounding whitespace and use the correctly cased name     
+  form the list. Add a warn test for clinic's whose timezone needs correcting.  
+  Start with a unit test. Update NOTES.md and the verify scripts                
+
+⏺ First I'm checking whether any two names in DuckDB's timezone list differ only
+  by case. If they do, matching while ignoring case would be ambiguous.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ No name collisions: all 638 zone names stay distinct ignoring case. DuckDB's
+  list has 40 legacy aliases like AET and ACT that Python's tz database lacks,
+  which I'll come back to; next I'm reading NOTES.md and the tests.
+
+⏺ Bash(.venv/bin/python - <<'EOF'
+      p='NOTES.md'…)
+  ⎿  yaml ok
+     deff46b Specify case-insensitive timezone matching and test it first
+  ⎿  Updated NOTES.md (+4 -3)
+      37  - **Bookings with no outcome.** Not every booking has a final `
+          cancelled`, `arrived` or `no_show` event yet. These still count
+           in `total_bookings` but in none of the three outcome columns, 
+          so `cancelled + attended + no_shows` can be less than `total_bo
+          okings`.
+      38  - **Outcome.** A booking's outcome is its latest `cancelled`, `
+          arrived` or `no_show` event. This dataset never has more than o
+          ne per booking, but the rule decides if another dataset does.
+      39  - **Late cancellations.** A booking cancelled at or after its a
+          ppointment start still counts as `cancelled`, not as a no-show.
+           (171 here, up to 3 hours after the start.) See the open questi
+          on below.
+      40 -- **Unknown timezones.** A booking needs its clinic's timezone 
+         -to get a local date. If the timezone is unknown, the booking is
+         - left out of the mart. Unknown covers four cases: a blank `clin
+         -ic_id`, a `clinic_id` that isn't in clinics.csv, a clinic with 
+         -an empty timezone, and a timezone that isn't a valid IANA name 
+         -(checked exactly, so case matters). All four are treated the sa
+         -me way. (One clinic here, `C999`, with 48 bookings, isn't in cl
+         -inics.csv.)                                                    
+      41 -- **Duplicate clinics.** If a `clinic_id` appears more than onc
+         -e in clinics.csv, it counts as one clinic, so its bookings aren
+         -'t double-counted. If the copies disagree on timezone, it's tre
+         -ated as an unknown timezone and its bookings are excluded, beca
+         -use there's no way to know which is right. Timezones are compar
+         -ed after trimming whitespace, and an empty timezone on one copy
+         - doesn't count as a disagreement: the copy that has one is used
+         -. A warn-level test on the raw file reports duplicate `clinic_i
+         -d`s.                                                           
+      40 +- **Unknown timezones.** A booking needs its clinic's timezone 
+         +to get a local date. If the timezone is unknown, the booking is
+         + left out of the mart. Unknown covers four cases: a blank `clin
+         +ic_id`, a `clinic_id` that isn't in clinics.csv, a clinic with 
+         +an empty timezone, and a timezone that doesn't match a name in 
+         +DuckDB's IANA timezone list. All four are treated the same way.
+         + (One clinic here, `C999`, with 48 bookings, isn't in clinics.c
+         +sv.)                                                           
+      41 +- **Timezone spelling.** A clinic's timezone is matched against
+         + DuckDB's IANA list ignoring case and surrounding whitespace, a
+         +nd the correctly cased name from the list is used. So ` austral
+         +ia/perth ` becomes `Australia/Perth`. No two names on the list 
+         +differ only by case, so the match is never ambiguous. A warn-le
+         +vel test reports clinics whose timezone needed correcting, so t
+         +he source data can be fixed.                                   
+      42 +- **Duplicate clinics.** If a `clinic_id` appears more than onc
+         +e in clinics.csv, it counts as one clinic, so its bookings aren
+         +'t double-counted. If the copies disagree on timezone, it's tre
+         +ated as an unknown timezone and its bookings are excluded, beca
+         +use there's no way to know which is right. Timezones are compar
+         +ed after correcting their spelling (see above), so `australia/p
+         +erth` and `Australia/Perth` agree. An empty timezone on one cop
+         +y doesn't count as a disagreement: the copy that has one is use
+         +d. A warn-level test on the raw file reports duplicate `clinic_
+         +id`s.                                                          
+      43  - **Blank clinic IDs in clinics.csv.** A clinics.csv row with a
+           blank `clinic_id` can't be matched to any booking, so it's dro
+          pped. A warn-level test on the raw file reports such rows.
+      44  - **Unparseable timestamps.** A timestamp that can't be parsed 
+          is treated as empty, so one bad value doesn't fail the build. T
+          he raw CSV is read as text and staging does the parsing, becaus
+          e CSV type detection only samples the file and would otherwise 
+          fail on a bad value it didn't sample. A warn-level test counts 
+          raw rows with a non-empty timestamp that didn't parse. An unpar
+          seable `appointment_start` on the latest appointment event mean
+          s no appointment time, with no fallback to an earlier start (se
+          e below).
+      45  - **No appointment time.** A booking with no `booked` and no `r
+          escheduled` event, or whose latest one has an empty `appointmen
+          t_start`, has no appointment time. It can't be placed on a date
+          , so it's left out of the mart.
+     ...
+      87  - **Run the same checks in CI.** The Stop hook becomes a GitHub
+           Actions job running the build, the tests and the independent c
+          heck on every pull request, whether a person or an agent raised
+           it.
+      88  - **Monitor it in production.** Alert when the exception count,
+           duplicate rate or late-arrival lag jumps, and add a freshness 
+          check on `ingested_at`.
+      89  - **Make the model incremental** once volume justifies it, with
+           a reprocessing window wide enough for late events. 35 days is 
+          the longest seen here.
+      89 -- **Agree the timezone rules across engines,** so the SQL and t
+         -he Python checks can't disagree on unusual names.              
+      90 +- **Agree the timezone rules across engines,** so the SQL and t
+         +he Python checks can't disagree on unusual names. DuckDB's list
+         + has 40 legacy three-letter aliases, such as `AET`, that Python
+         +'s tz database doesn't.                                        
+  ⎿  Updated dbt_project/models/staging/stg_clinics.yml (+30 -3)
+       3  models:
+       4    - name: stg_clinics
+       5      description: >
+       6 -      One row per clinic_id, typed. A clinic listed more than o
+         -nce becomes one                                                
+       7 -      row. If its copies disagree on timezone, the timezone is 
+         -null (unknown).                                                
+       8 -      An empty timezone is null. See "Duplicate clinics" in NOT
+         -ES.md.                                                         
+       6 +      One row per clinic_id, typed. The timezone is the correct
+         +ly cased name from                                             
+       7 +      DuckDB's IANA list (matched ignoring case and whitespace)
+         +, or null if it                                                
+       8 +      doesn't match. A clinic listed more than once becomes one
+         + row. If its copies                                            
+       9 +      disagree on timezone, the timezone is null (unknown). See
+         + "Timezone                                                     
+      10 +      spelling" and "Duplicate clinics" in NOTES.md.           
+      11      columns:
+      12        - name: clinic_id
+      13          data_tests: [not_null]
+     ...
+      57      expect:
+      58        rows:
+      59          - {clinic_id: C1, timezone: Australia/Melbourne}
+      60 +                                                               
+      61 +  - name: stg_clinics_corrects_timezone_spelling               
+      62 +    description: >                                             
+      63 +      Timezones are matched to DuckDB's IANA list ignoring case
+         + and whitespace,                                               
+      64 +      and the list's spelling is used: C1 and C2 are corrected,
+         + C3 is already                                                 
+      65 +      right. C4 isn't on the list, so its timezone is unknown (
+         +null). C5's copies                                             
+      66 +      differ only in case, so after correction they agree rathe
+         +r than conflict.                                               
+      67 +    model: stg_clinics                                         
+      68 +    given:                                                     
+      69 +      - input: source('raw', 'clinics')                        
+      70 +        format: sql                                            
+      71 +        rows: |                                                
+      72 +          select 'C1' as clinic_id, 'Clinic One' as clinic_name
+         +, 'Melbourne' as city, 'VIC' as state, 'australia/melbourne' as
+         + timezone                                                      
+      73 +          union all select 'C2', 'Clinic Two', 'Perth', 'WA', '
+         +  AUSTRALIA/PERTH '                                            
+      74 +          union all select 'C3', 'Clinic Three', 'Brisbane', 'Q
+         +LD', 'Australia/Brisbane'                                      
+      75 +          union all select 'C4', 'Clinic Four', 'Nowhere', 'XX'
+         +, 'Mars/Olympus'                                               
+      76 +          union all select 'C5', 'Clinic Five', 'Adelaide', 'SA
+         +', 'australia/adelaide'                                        
+      77 +          union all select 'C5', 'Clinic Five', 'Adelaide', 'SA
+         +', 'Australia/Adelaide'                                        
+      78 +    expect:                                                    
+      79 +      rows:                                                    
+      80 +        - {clinic_id: C1, timezone: Australia/Melbourne}       
+      81 +        - {clinic_id: C2, timezone: Australia/Perth}           
+      82 +        - {clinic_id: C3, timezone: Australia/Brisbane}        
+     … 2 more lines (ctrl+o to expand)
+  ⎿  Created dbt_project/tests/warn_clinic_timezones_need_correcting.sql
+     (+14 -0)
+       1 +-- clinics.csv rows whose timezone matches an IANA name only af
+         +ter ignoring case                                              
+       2 +-- or surrounding whitespace. stg_clinics corrects these, so th
+         +e numbers are                                                  
+       3 +-- right, but the source should be fixed. Reads the raw source,
+         + because staging                                               
+       4 +-- has already corrected them.                                 
+       5 +{{ config(severity = 'warn') }}                                
+       6 +                                                               
+       7 +select                                                         
+       8 +    clinics.clinic_id,                                         
+       9 +    clinics.timezone   as timezone_in_source,                  
+      10 +    zones.name         as corrected_timezone                   
+      11 +from {{ source('raw', 'clinics') }} as clinics                 
+      12 +inner join pg_timezone_names() as zones                        
+      13 +    on lower(trim(clinics.timezone)) = lower(zones.name)       
+      14 +where clinics.timezone <> zones.name                           
+
+⏺ Writing the SQL would quietly change behaviour: if Mars/Olympus became null
+  before duplicates are compared, the same clinic listed under two names would
+  no longer count as a conflict. I'm adding that case to the test and NOTES.md
+  first so the current behaviour stays.
+
+⏺ Bash(.venv/bin/python - <<'EOF'
+      def edit(p, pairs):…)
+  ⎿  run.py exit=0
+     39 of 43 WARN 48 warn_excluded_bookings ..............................
+     .......... [WARN 48 in 0.02s]
+     … +3 lines (ctrl+o to expand)
+  ⎿  Updated NOTES.md (+1 -1)
+      39  - **Late cancellations.** A booking cancelled at or after its a
+          ppointment start still counts as `cancelled`, not as a no-show.
+           (171 here, up to 3 hours after the start.) See the open questi
+          on below.
+      40  - **Unknown timezones.** A booking needs its clinic's timezone 
+          to get a local date. If the timezone is unknown, the booking is
+           left out of the mart. Unknown covers four cases: a blank `clin
+          ic_id`, a `clinic_id` that isn't in clinics.csv, a clinic with 
+          an empty timezone, and a timezone that doesn't match a name in 
+          DuckDB's IANA timezone list. All four are treated the same way.
+           (One clinic here, `C999`, with 48 bookings, isn't in clinics.c
+          sv.)
+      41  - **Timezone spelling.** A clinic's timezone is matched against
+           DuckDB's IANA list ignoring case and surrounding whitespace, a
+          nd the correctly cased name from the list is used. So ` austral
+          ia/perth ` becomes `Australia/Perth`. No two names on the list 
+          differ only by case, so the match is never ambiguous. A warn-le
+          vel test reports clinics whose timezone needed correcting, so t
+          he source data can be fixed.
+      42 -- **Duplicate clinics.** If a `clinic_id` appears more than onc
+         -e in clinics.csv, it counts as one clinic, so its bookings aren
+         -'t double-counted. If the copies disagree on timezone, it's tre
+         -ated as an unknown timezone and its bookings are excluded, beca
+         -use there's no way to know which is right. Timezones are compar
+         -ed after correcting their spelling (see above), so `australia/p
+         -erth` and `Australia/Perth` agree. An empty timezone on one cop
+         -y doesn't count as a disagreement: the copy that has one is use
+         -d. A warn-level test on the raw file reports duplicate `clinic_
+         -id`s.                                                          
+      42 +- **Duplicate clinics.** If a `clinic_id` appears more than onc
+         +e in clinics.csv, it counts as one clinic, so its bookings aren
+         +'t double-counted. If the copies disagree on timezone, it's tre
+         +ated as an unknown timezone and its bookings are excluded, beca
+         +use there's no way to know which is right. Timezones are compar
+         +ed after correcting their spelling (see above), so `australia/p
+         +erth` and `Australia/Perth` agree. A name that isn't on the lis
+         +t does count as a disagreement with a valid one. An empty timez
+         +one on one copy doesn't: the copy that has one is used. A warn-
+         +level test on the raw file reports duplicate `clinic_id`s.     
+      43  - **Blank clinic IDs in clinics.csv.** A clinics.csv row with a
+           blank `clinic_id` can't be matched to any booking, so it's dro
+          pped. A warn-level test on the raw file reports such rows.
+      44  - **Unparseable timestamps.** A timestamp that can't be parsed 
+          is treated as empty, so one bad value doesn't fail the build. T
+          he raw CSV is read as text and staging does the parsing, becaus
+          e CSV type detection only samples the file and would otherwise 
+          fail on a bad value it didn't sample. A warn-level test counts 
+          raw rows with a non-empty timestamp that didn't parse. An unpar
+          seable `appointment_start` on the latest appointment event mean
+          s no appointment time, with no fallback to an earlier start (se
+          e below).
+      45  - **No appointment time.** A booking with no `booked` and no `r
+          escheduled` event, or whose latest one has an empty `appointmen
+          t_start`, has no appointment time. It can't be placed on a date
+          , so it's left out of the mart.
+  ⎿  Updated dbt_project/models/staging/stg_clinics.sql (+23 -10)
+       4      select * from {{ source('raw', 'clinics') }}
+       5  ),
+       6  
+       7 +valid_timezones as (                                           
+       8 +    -- No two names on the list differ only by case, so matchin
+         +g on lower() is unambiguous.                                   
+       9 +    select name as timezone, lower(name) as timezone_key from p
+         +g_timezone_names()                                             
+      10 +),                                                             
+      11 +                                                               
+      12  typed as (
+      13      select
+       9 -        cast(clinic_id as varchar)   as clinic_id,             
+      10 -        cast(clinic_name as varchar) as clinic_name,           
+      11 -        cast(city as varchar)        as city,                  
+      12 -        cast(state as varchar)       as state,                 
+      14 +        cast(source.clinic_id as varchar)   as clinic_id,      
+      15 +        cast(source.clinic_name as varchar) as clinic_name,    
+      16 +        cast(source.city as varchar)        as city,           
+      17 +        cast(source.state as varchar)       as state,          
+      18          -- An empty timezone means the same as a missing one.
+      14 -        nullif(trim(cast(timezone as varchar)), '') as timezone
+      19 +        nullif(trim(cast(source.timezone as varchar)), '') as t
+         +imezone_as_given,                                              
+      20 +        -- The list's spelling, so "australia/perth" works as A
+         +ustralia/Perth.                                                
+      21 +        -- Null when the name isn't on the list.               
+      22 +        valid_timezones.timezone as timezone                   
+      23      from source
+      24 +    left join valid_timezones                                  
+      25 +        on valid_timezones.timezone_key = lower(trim(cast(sourc
+         +e.timezone as varchar)))                                       
+      26      -- A row with no clinic_id can't match any booking.
+      17 -    where trim(cast(clinic_id as varchar)) <> ''               
+      27 +    where trim(cast(source.clinic_id as varchar)) <> ''        
+      28  ),
+      29  
+      30  deduplicated as (
+      31      -- A clinic listed twice would double-count its bookings th
+          rough the join.
+      32      -- If its copies disagree on timezone there's no way to kno
+          w which is right,
+      23 -    -- so it gets none. count(distinct) ignores nulls, so an em
+         -pty copy isn't a                                               
+      24 -    -- disagreement. The descriptive columns aren't used downst
+         -ream; min() just                                               
+      25 -    -- picks one consistently.                                 
+      33 +    -- so it gets none. Copies are compared on the corrected na
+         +me, or on the name                                             
+      34 +    -- as given when it isn't on the list, so an invalid copy s
+         +till counts as a                                               
+     … 14 more lines (ctrl+o to expand)
+  ⎿  Updated dbt_project/models/staging/stg_clinics.yml (+5 -0)
+      64        and the list's spelling is used: C1 and C2 are corrected,
+           C3 is already
+      65        right. C4 isn't on the list, so its timezone is unknown (
+          null). C5's copies
+      66        differ only in case, so after correction they agree rathe
+          r than conflict.
+      67 +      C6 has one valid and one invalid copy: that's still a dis
+         +agreement, so its                                              
+      68 +      timezone is unknown. The invalid copy isn't silently igno
+         +red.                                                           
+      69      model: stg_clinics
+      70      given:
+      71        - input: source('raw', 'clinics')
+     ...
+      77            union all select 'C4', 'Clinic Four', 'Nowhere', 'XX'
+          , 'Mars/Olympus'
+      78            union all select 'C5', 'Clinic Five', 'Adelaide', 'SA
+          ', 'australia/adelaide'
+      79            union all select 'C5', 'Clinic Five', 'Adelaide', 'SA
+          ', 'Australia/Adelaide'
+      80 +          union all select 'C6', 'Clinic Six', 'Perth', 'WA', '
+         +Australia/Perth'                                               
+      81 +          union all select 'C6', 'Clinic Six', 'Perth', 'WA', '
+         +Mars/Olympus'                                                  
+      82      expect:
+      83        rows:
+      84          - {clinic_id: C1, timezone: Australia/Melbourne}
+     ...
+      86          - {clinic_id: C3, timezone: Australia/Brisbane}
+      87          - {clinic_id: C4, timezone: null}
+      88          - {clinic_id: C5, timezone: Australia/Adelaide}
+      89 +        - {clinic_id: C6, timezone: null}                      
+
+⏺ The build passes: 43 passing plus the expected C999 warning, so the new unit
+  test now passes along with every existing one. Next, the two verify scripts.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Bash(.venv/bin/python - <<'EOF'
+      def edit(p, old, new):…)
+  ⎿  == real: verify_metrics
+     matching rows: 536, mismatched rows: 0
+     == real: verify_independent
+     matching rows: 536, mismatched rows: 0
+  ⎿  Updated scripts/verify_independent.py (+8 -5)
+      21      return (v is not None, v or LOW)
+      22  
+      23  # clinics -> tz (None when empty, invalid, or conflicting acros
+          s duplicate rows)
+      24 -# Names are checked against available_timezones() because ZoneI
+         -nfo() alone is                                                 
+      25 -# case-insensitive on some filesystems, and NOTES.md says the c
+         -heck is exact.                                                 
+      26 -VALID = available_timezones()                                  
+      24 +# Names match the IANA list ignoring case and whitespace, and t
+         +he list's spelling                                             
+      25 +# is used. The lookup goes through available_timezones(), not Z
+         +oneInfo() alone,                                               
+      26 +# so the behaviour doesn't depend on whether the filesystem is 
+         +case-sensitive.                                                
+      27 +CANON = {n.lower(): n for n in available_timezones()}          
+      28  names = defaultdict(set)
+      29  with open(os.path.join(ROOT, "data/clinics.csv"), newline="") a
+          s f:
+      30      for r in csv.DictReader(f):
+     ...
+      32              continue  # blank clinic_id rows are dropped
+      33          name = (r["timezone"] or "").strip()
+      34          if name:
+      34 -            names[r["clinic_id"]].add(name)                    
+      35 +            # an invalid name stays as given, so it still confl
+         +icts with a valid copy                                         
+      36 +            names[r["clinic_id"]].add(CANON.get(name.lower(), n
+         +ame))                                                          
+      37          else:
+      38              names[r["clinic_id"]]
+      37 -tzs = {c: ZoneInfo(next(iter(n))) if len(n) == 1 and next(iter(
+         -n)) in VALID else None                                         
+      39 +tzs = {c: ZoneInfo(next(iter(n))) if len(n) == 1 and next(iter(
+         +n)).lower() in CANON                                           
+      40 +       and CANON[next(iter(n)).lower()] == next(iter(n)) else N
+         +one                                                            
+      41         for c, n in names.items()}
+      42  
+      43  # read events, dropping patient_id immediately
+  ⎿  Updated scripts/verify_metrics.py (+7 -5)
+      76  
+      77  
+      78  def load_timezones():
+      79 -    # A clinic listed more than once is one clinic. Copies that
+         - disagree on                                                   
+      80 -    # (non-empty) timezone leave it unknown.                   
+      81 -    valid = available_timezones()                              
+      79 +    # Timezones match the IANA list ignoring case and whitespac
+         +e, using the                                                   
+      80 +    # list's spelling. A clinic listed more than once is one cl
+         +inic. Copies that                                              
+      81 +    # disagree (on the corrected name, or on the name as given 
+         +if it isn't on                                                 
+      82 +    # the list) leave it unknown. Empty copies don't count as d
+         +isagreeing.                                                    
+      83 +    canonical = {name.lower(): name for name in available_timez
+         +ones()}                                                        
+      84      names = defaultdict(set)
+      85      with open(DATA / "clinics.csv", newline="") as f:
+      86          for row in csv.DictReader(f):
+      87              name = (row["timezone"] or "").strip()
+      88              if not (row["clinic_id"] or "").strip():
+      89                  continue  # no clinic ID: can't match any booki
+          ng
+      88 -            names[row["clinic_id"]].update([name] if name else 
+         -[])                                                            
+      90 +            names[row["clinic_id"]].update([canonical.get(name.
+         +lower(), name)] if name else [])                               
+      91      return {
+      90 -        clinic: ZoneInfo(next(iter(n))) if len(n) == 1 and next
+         -(iter(n)) in valid else None                                   
+      92 +        clinic: ZoneInfo(next(iter(n))) if len(n) == 1 and next
+         +(iter(n)) in canonical.values() else None                      
+      93          for clinic, n in names.items()
+      94      }
+      95  
+
+⏺ The real data has no mis-cased timezones, so a match there proves nothing
+  about the new rule. Running a scratch copy with mis-cased and conflicting
+  timezones injected.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Timezone fixes are in and all checks pass across the 496 rows, with 1,475
+  exclusions; I'm committing now.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Clinic timezones are now matched to DuckDB's IANA list ignoring case and
+  surrounding whitespace, and the list's spelling is used. On the real data
+  run.py and check_output.py pass, the output is unchanged, and both verify
+  scripts still match on all 536 rows. The real data has no mis-cased timezones,
+  so I also ran a scratch copy with some injected, covered below.
+
+  What changed
+  - The rule: australia/perth now becomes Australia/Perth instead of excluding
+    the whole clinic. No two names on DuckDB's list differ only by case, so the
+    match can't be ambiguous.
+  - Unit test: stg_clinics_corrects_timezone_spelling covers lower case, upper
+    case with spaces, an already-correct name, an invalid name, and duplicate
+    copies that differ only by case. I wrote it first, and it failed until
+    stg_clinics was changed.
+  - Warn test: warn_clinic_timezones_need_correcting reads the raw clinics file
+    and lists each clinic's timezone as given next to the corrected spelling.
+  - NOTES.md: a new "Timezone spelling" rule, plus updates to the
+    unknown-timezone and duplicate-clinic rules.
+  - Verify scripts: both look names up in Python's tz database the same way.
+
+  One case I added that you didn't ask for. Done the obvious way, a clinic
+  listed as both Australia/Perth and Mars/Olympus would quietly take Perth. The
+  invalid name would turn into an empty value, and empty copies don't count as
+  disagreeing. Before this change that clinic counted as a conflict, so I kept
+  it that way. A valid copy and an invalid copy still disagree, and the clinic's
+  timezone is unknown. It's in the unit test and NOTES.md; tell me if you'd
+  rather the valid copy win.
+
+  Stress test on a scratch copy
+  - Two clinics had mis-cased timezones, and one had a duplicate row in lower
+    case. All three were corrected, and their numbers are identical to the real
+    run.
+  - The warn test reported exactly those 3 rows.
+  - A clinic with a valid and an invalid copy had all 1,427 of its bookings
+    excluded.
+  - Both verify scripts matched on all 496 rows.
+
+  A difference you might want to decide on. DuckDB's list includes 40
+  three-letter legacy aliases, such as AET and ACT, that aren't real IANA zone
+  names and aren't in Python's tz database. A clinic with aet as its timezone
+  would be accepted by the model but treated as unknown by both verify scripts,
+  so they'd disagree. None of the current data hits this. I've added it to "What
+  I'd do with another hour" in NOTES.md. The alternative is to exclude those
+  aliases from the model's list now, so only real zone names count. Do you want
+  that?
+
+✻ Worked for 2m 33s · done 7:10 PM
+
+❯ Leave the aliases as they are.                                                
+
+⏺ Bash(.venv/bin/python - <<'EOF'
+      p='NOTES.md'; s=open(p).read()…)
+  ⎿  02ef7d6 Record the decision to accept DuckDB's legacy timezone aliases
+  ⎿  Updated NOTES.md (+1 -1)
+      38  - **Outcome.** A booking's outcome is its latest `cancelled`, `
+          arrived` or `no_show` event. This dataset never has more than o
+          ne per booking, but the rule decides if another dataset does.
+      39  - **Late cancellations.** A booking cancelled at or after its a
+          ppointment start still counts as `cancelled`, not as a no-show.
+           (171 here, up to 3 hours after the start.) See the open questi
+          on below.
+      40  - **Unknown timezones.** A booking needs its clinic's timezone 
+          to get a local date. If the timezone is unknown, the booking is
+           left out of the mart. Unknown covers four cases: a blank `clin
+          ic_id`, a `clinic_id` that isn't in clinics.csv, a clinic with 
+          an empty timezone, and a timezone that doesn't match a name in 
+          DuckDB's IANA timezone list. All four are treated the same way.
+           (One clinic here, `C999`, with 48 bookings, isn't in clinics.c
+          sv.)
+      41 -- **Timezone spelling.** A clinic's timezone is matched against
+         - DuckDB's IANA list ignoring case and surrounding whitespace, a
+         -nd the correctly cased name from the list is used. So ` austral
+         -ia/perth ` becomes `Australia/Perth`. No two names on the list 
+         -differ only by case, so the match is never ambiguous. A warn-le
+         -vel test reports clinics whose timezone needed correcting, so t
+         -he source data can be fixed.                                   
+      41 +- **Timezone spelling.** A clinic's timezone is matched against
+         + DuckDB's IANA list ignoring case and surrounding whitespace, a
+         +nd the correctly cased name from the list is used. So ` austral
+         +ia/perth ` becomes `Australia/Perth`. No two names on the list 
+         +differ only by case, so the match is never ambiguous. A warn-le
+         +vel test reports clinics whose timezone needed correcting, so t
+         +he source data can be fixed. DuckDB's list also includes 40 leg
+         +acy three-letter aliases, such as `AET`. These are accepted as 
+         +they are. Python's tz database doesn't have them, so the verify
+         + scripts would treat such a clinic as unknown and disagree with
+         + the model. None of the current data uses one.                 
+      42  - **Duplicate clinics.** If a `clinic_id` appears more than onc
+          e in clinics.csv, it counts as one clinic, so its bookings aren
+          't double-counted. If the copies disagree on timezone, it's tre
+          ated as an unknown timezone and its bookings are excluded, beca
+          use there's no way to know which is right. Timezones are compar
+          ed after correcting their spelling (see above), so `australia/p
+          erth` and `Australia/Perth` agree. A name that isn't on the lis
+          t does count as a disagreement with a valid one. An empty timez
+          one on one copy doesn't: the copy that has one is used. A warn-
+          level test on the raw file reports duplicate `clinic_id`s.
+      43  - **Blank clinic IDs in clinics.csv.** A clinics.csv row with a
+           blank `clinic_id` can't be matched to any booking, so it's dro
+          pped. A warn-level test on the raw file reports such rows.
+      44  - **Unparseable timestamps.** A timestamp that can't be parsed 
+          is treated as empty, so one bad value doesn't fail the build. T
+          he raw CSV is read as text and staging does the parsing, becaus
+          e CSV type detection only samples the file and would otherwise 
+          fail on a bad value it didn't sample. A warn-level test counts 
+          raw rows with a non-empty timestamp that didn't parse. An unpar
+          seable `appointment_start` on the latest appointment event mean
+          s no appointment time, with no fallback to an earlier start (se
+          e below).
+
+⏺ I've left the aliases alone; the model's behaviour hasn't changed. I added one
+  sentence to the "Timezone spelling" rule in NOTES.md (02ef7d6):
+
+  - DuckDB's legacy aliases, such as AET, are accepted as they are.
+  - The verify scripts would treat a clinic using one as an unknown timezone and
+    disagree with the model.
+  - None of the current data uses one.
+
+  CLAUDE.md treats the judgement calls in NOTES.md as part of the spec, and the
+  verify-metrics skill checks against them. Without that sentence, a future
+  mismatch on an alias would look like a bug rather than a known limitation.
+
+✻ Crunched for 1m 15s · done 7:16 PM
