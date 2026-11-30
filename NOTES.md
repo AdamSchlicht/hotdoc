@@ -2,13 +2,13 @@
 
 ## How I approached it
 
-I ran it as a small version of a spec, test, build, verify loop, with me making the decisions and the agent doing the work. I used Claude Code with Opus 5.5 at high effort for the main session, because the task is mostly judgement, and Sonnet for the independent check, so a different model reviewed the work.
+I ran it as a small version of a spec, test, build, verify loop, with me making the decisions and the agent doing the work. I used Claude Code with Opus 5.5 at high effort for the main session, because the task is mostly judgement, and sonnet for the independent check, so a different model reviewed the work.
 
 **Setup** 
 
 - `CLAUDE.md` with working rules: profile before modelling, give me options and let me decide, write tests first, never weaken a test to make it pass, nothing hard-coded to this dataset, and no patient identifiers.
 - Two reusable skills. `profile-source` checks raw data against its data dictionary and reports without fixing. `verify-metrics` recomputes the output independently and diffs it.
-- A Stop hook, so the agent can't finish a turn while the build, the dbt tests or `check_output.py` fail.
+- A stop hook, so the agent can't finish a turn while the build, the dbt tests or `check_output.py` fail.
 
 **The loop**
 
@@ -63,20 +63,20 @@ The full profiling is in `docs/profiling.md`. These rules, together with the col
 2. **Its unknown clinic rule was too narrow, and the gap would have crashed the build.** The first rule and test only covered a clinic missing from `clinics.csv`. I asked for blank and invalid timezones too. The agent confirmed that an invalid IANA name makes DuckDB fail the whole build, so a single typo in another dataset's `clinics.csv` would have broken `run.py`. The model now checks names against DuckDB's timezone list first.
 3. **It added error-level tests on input data without being asked.** A `unique` / `not_null` test on clinics at error level would fail `run.py` on any dataset with a duplicate or blank clinic row. Input-data tests are now warnings, and the model handles the case. The tests that can fail the build are the unit tests, the output contract tests, and a `not_null` on `stg_clinics` that only checks the model's own filter.
 4. **Its first verification wasn't independent.** The session that wrote the model also wrote the checker, so a misreading of the spec could be in both. The agent flagged this itself. I had a fresh Sonnet agent, given only README.md, NOTES.md and the raw data, write a new check without seeing the models.
-5. **The independent agent made its own mistakes, caught by the main agent.** It described excluded bookings as silently dropped, though they're in `booking_exceptions`. And its timezone check ignored case on macOS, while the model checks exactly. (Its script also wrote output to a session scratchpad path, but that was the main agent's prompt, not the independent agent's mistake. The main agent moved it to `output/`.)
-6. **The tooling had a gap.** The agent proposed, and I approved, a change to the Stop hook so it skipped whenever nothing was uncommitted. Committing red tests then meant a broken build went unchecked. The agent spotted its own gap, and the hook now tracks the last green run.
+5. **The independent agent made its own mistakes, caught by the main agent.** It described excluded bookings as silently dropped, though they're in `booking_exceptions`. And its timezone check depended on the operating system: it ignored case on macOS but not on Linux. (Its script also wrote output to a session scratchpad path, but that was the main agent's prompt, not the independent agent's mistake. The main agent moved it to `output/`.)
+6. **The tooling had a gap.** The agent proposed, and I approved, a change to the stop hook so it skipped whenever nothing was uncommitted. Committing red tests then meant a broken build went unchecked. The agent spotted its own gap, and the hook now tracks the last green run.
 
 ## How I checked the numbers
 
 - **Unit tests for every rule.** I checked each expected value by hand before running anything.
-- **An independent recalculation.** A fresh Sonnet agent wrote `scripts/verify_independent.py` in plain Python working only from the README, these notes and the raw data. It matches the dbt output on all 536 rows, in every column.
+- **An independent recalculation.** A fresh Sonnet agent wrote `scripts/verify_independent.py` in plain Python working only from the README, these notes and the raw data. It matches the dbt output on all 536 rows, in every column. The main agent later updated it for the robustness and timezone-spelling rules.
 - **Checking that the check works.** I broke the checker on purpose to make sure the comparison catches real errors:
   - ordering by `ingested_at` gives 409 of 536 rows wrong
   - using UTC dates gives 336 wrong, plus 62 clinic-dates that shouldn't exist
   - skipping de-duplication changes nothing, because every metric is worked out once per booking (earliest booked event, latest reschedule, latest outcome), and an exact copy can't change those. De-duplication still matters for the data-quality tests, and for anything that counts events.
-- **Tracing bookings by hand.** I traced three bookings with late-arriving events from their raw events to `int_bookings`.
+- **Tracing bookings by hand.** I traced three of the bookings from their raw events to `int_bookings`.
 - **Exceptions.** 48 bookings are excluded, all at C999 (unknown clinic). None have an approximated lead time or no appointment time in this dataset.
-- **A clean clone.** A fresh clone with a new Python 3.12 virtual environment, installed from `requirements.txt`, runs `run.py` and `check_output.py` cleanly. All 5 models build, all 22 unit tests pass, and 13 of the 14 data tests pass. The 14th is a warning: the 48 excluded C999 bookings. The output is 536 rows across 12 clinics, byte-identical to my working copy.
+- **A clean clone.** A fresh clone with a new virtual environment runs `run.py` and `check_output.py` cleanly: All 5 models build, all 23 unit tests pass, and 14 of the 15 data tests pass. The 15th is a warning: the 48 excluded C999 bookings.
 
 ## What I'd do with another hour
 
@@ -84,7 +84,7 @@ I'd spend it fixing problems at the source rather than adding more code here:
 
 - **Fix the feed upstream.** Take the specific findings to the team that owns ingestion: 166 re-delivered events, and events arriving up to 35 days late. Get C999 added to the clinic reference data so its 48 bookings flow through. Get product's answer on late cancellations.
 - **Add a data contract on the event feed,** so duplicates, unknown event types and unknown clinics are caught where they arrive, not in every downstream model.
-- **Run the same checks in CI.** The Stop hook becomes a GitHub Actions job running the build, the tests and the independent check on every pull request, whether a person or an agent raised it.
+- **Run the same checks in CI.** The stop hook becomes a GitHub Actions job running the build, the tests and the independent check on every pull request, whether a person or an agent raised it.
 - **Monitor it in production.** Alert when the exception count, duplicate rate or late-arrival lag jumps, and add a freshness check on `ingested_at`.
 - **Make the model incremental** once volume justifies it, with a reprocessing window wide enough for late events. 35 days is the longest seen here.
 - **Agree the timezone rules across engines,** so the SQL and the Python checks can't disagree on unusual names. DuckDB's list has 40 legacy three-letter aliases, such as `AET`, that Python's tz database doesn't.
