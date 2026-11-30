@@ -64,6 +64,8 @@ unit_tests:
       and the list's spelling is used: C1 and C2 are corrected, C3 is already
       right. C4 isn't on the list, so its timezone is unknown (null). C5's copies
       differ only in case, so after correction they agree rather than conflict.
+      C6 has one valid and one invalid copy: that's still a disagreement, so its
+      timezone is unknown. The invalid copy isn't silently ignored.
     model: stg_clinics
     given:
       - input: source('raw', 'clinics')
@@ -75,6 +77,8 @@ unit_tests:
           union all select 'C4', 'Clinic Four', 'Nowhere', 'XX', 'Mars/Olympus'
           union all select 'C5', 'Clinic Five', 'Adelaide', 'SA', 'australia/adelaide'
           union all select 'C5', 'Clinic Five', 'Adelaide', 'SA', 'Australia/Adelaide'
+          union all select 'C6', 'Clinic Six', 'Perth', 'WA', 'Australia/Perth'
+          union all select 'C6', 'Clinic Six', 'Perth', 'WA', 'Mars/Olympus'
     expect:
       rows:
         - {clinic_id: C1, timezone: Australia/Melbourne}
@@ -82,3 +86,4 @@ unit_tests:
         - {clinic_id: C3, timezone: Australia/Brisbane}
         - {clinic_id: C4, timezone: null}
         - {clinic_id: C5, timezone: Australia/Adelaide}
+        - {clinic_id: C6, timezone: null}
