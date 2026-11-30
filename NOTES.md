@@ -74,9 +74,9 @@ The full profiling is in `docs/profiling.md`. These rules, together with the col
   - ordering by `ingested_at` gives 409 of 536 rows wrong
   - using UTC dates gives 336 wrong, plus 62 clinic-dates that shouldn't exist
   - skipping de-duplication changes nothing, because every metric is worked out once per booking (earliest booked event, latest reschedule, latest outcome), and an exact copy can't change those. De-duplication still matters for the data-quality tests, and for anything that counts events.
-- **Tracing bookings by hand.** I traced three of the bookings from their raw events to `int_bookings`.
+- **Tracing bookings by hand.** I traced three of the bookings from their raw events to `int_bookings` and all three matched.
 - **Exceptions.** 48 bookings are excluded, all at C999 (unknown clinic). None have an approximated lead time or no appointment time in this dataset.
-- **A clean clone.** A fresh clone with a new virtual environment runs `run.py` and `check_output.py` cleanly: All 5 models build, all 23 unit tests pass, and 14 of the 15 data tests pass. The 15th is a warning: the 48 excluded C999 bookings.
+- **A clean clone.** A fresh clone with a new Python 3.12 virtual environment, installed from requirements.txt, runs run.py and check_output.py cleanly. All 5 models build, all 23 unit tests pass, and 14 of the 15 data tests pass. The 15th is a warning: the 48 excluded C999 bookings. The output is 536 rows across 12 clinics, byte-identical to my working copy.
 
 ## What I'd do with another hour
 
