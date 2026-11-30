@@ -75,7 +75,7 @@ The full profiling is in `docs/profiling.md`. These rules, together with the col
   - skipping de-duplication changes nothing, because every metric is worked out once per booking (earliest booked event, latest reschedule, latest outcome), and an exact copy can't change those. De-duplication still matters for the data-quality tests, and for anything that counts events.
 - **Tracing bookings by hand.** I traced three bookings with late-arriving events from their raw events to `int_bookings`.
 - **Exceptions.** 48 bookings are excluded, all at C999 (unknown clinic). None have an approximated lead time or no appointment time in this dataset.
-- **A clean clone.** A fresh clone with a new virtual environment runs `run.py` and `check_output.py` cleanly: 34 tests pass, 1 warning (the excluded C999 bookings), 536 rows across 12 clinics, and an output identical to my working copy.
+- **A clean clone.** A fresh clone with a new Python 3.12 virtual environment, installed from `requirements.txt`, runs `run.py` and `check_output.py` cleanly. All 5 models build, all 22 unit tests pass, and 13 of the 14 data tests pass. The 14th is a warning: the 48 excluded C999 bookings. The output is 536 rows across 12 clinics, byte-identical to my working copy.
 
 ## What I'd do with another hour
 
