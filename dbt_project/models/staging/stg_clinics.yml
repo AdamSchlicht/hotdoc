@@ -3,9 +3,11 @@ version: 2
 models:
   - name: stg_clinics
     description: >
-      One row per clinic_id, typed. A clinic listed more than once becomes one
-      row. If its copies disagree on timezone, the timezone is null (unknown).
-      An empty timezone is null. See "Duplicate clinics" in NOTES.md.
+      One row per clinic_id, typed. The timezone is the correctly cased name from
+      DuckDB's IANA list (matched ignoring case and whitespace), or null if it
+      doesn't match. A clinic listed more than once becomes one row. If its copies
+      disagree on timezone, the timezone is null (unknown). See "Timezone
+      spelling" and "Duplicate clinics" in NOTES.md.
     columns:
       - name: clinic_id
         data_tests: [not_null]
@@ -55,3 +57,28 @@ unit_tests:
     expect:
       rows:
         - {clinic_id: C1, timezone: Australia/Melbourne}
+
+  - name: stg_clinics_corrects_timezone_spelling
+    description: >
+      Timezones are matched to DuckDB's IANA list ignoring case and whitespace,
+      and the list's spelling is used: C1 and C2 are corrected, C3 is already
+      right. C4 isn't on the list, so its timezone is unknown (null). C5's copies
+      differ only in case, so after correction they agree rather than conflict.
+    model: stg_clinics
+    given:
+      - input: source('raw', 'clinics')
+        format: sql
+        rows: |
+          select 'C1' as clinic_id, 'Clinic One' as clinic_name, 'Melbourne' as city, 'VIC' as state, 'australia/melbourne' as timezone
+          union all select 'C2', 'Clinic Two', 'Perth', 'WA', '  AUSTRALIA/PERTH '
+          union all select 'C3', 'Clinic Three', 'Brisbane', 'QLD', 'Australia/Brisbane'
+          union all select 'C4', 'Clinic Four', 'Nowhere', 'XX', 'Mars/Olympus'
+          union all select 'C5', 'Clinic Five', 'Adelaide', 'SA', 'australia/adelaide'
+          union all select 'C5', 'Clinic Five', 'Adelaide', 'SA', 'Australia/Adelaide'
+    expect:
+      rows:
+        - {clinic_id: C1, timezone: Australia/Melbourne}
+        - {clinic_id: C2, timezone: Australia/Perth}
+        - {clinic_id: C3, timezone: Australia/Brisbane}
+        - {clinic_id: C4, timezone: null}
+        - {clinic_id: C5, timezone: Australia/Adelaide}
