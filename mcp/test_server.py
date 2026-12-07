@@ -52,8 +52,11 @@ def built_outputs():
 @pytest.fixture
 def db():
     # The tests' own connection, independent of the server's helper, used to
-    # work out what each tool should return.
-    con = duckdb.connect(str(server.WAREHOUSE), read_only=True)
+    # work out what each tool should return. DuckDB refuses two connections to
+    # one file with different settings in the same process, so match the server's.
+    con = duckdb.connect(
+        str(server.WAREHOUSE), read_only=True, config={"enable_external_access": False},
+    )
     yield con
     con.close()
 
@@ -325,6 +328,16 @@ def test_a_write_through_the_server_connection_is_refused():
     with server.connect() as con:
         with pytest.raises(duckdb.Error, match="(?i)read.only"):
             con.execute("create table should_not_exist (x integer)")
+
+
+def test_reading_the_raw_events_through_the_server_connection_is_refused():
+    # The server must only see the marts, never the raw events, even though
+    # DuckDB can normally read any CSV on disk.
+    raw = ROOT / "data" / "booking_events.csv"
+    assert raw.exists()
+    with server.connect() as con:
+        with pytest.raises(duckdb.PermissionException, match="disabled by configuration"):
+            con.execute("select count(*) from read_csv(?)", [str(raw)]).fetchall()
 
 
 def test_the_connection_is_closed_after_use():

@@ -59,7 +59,11 @@ def connect():
     if not WAREHOUSE.exists():
         raise ToolError("The warehouse hasn't been built. Run `python run.py` first.")
     try:
-        con = duckdb.connect(str(WAREHOUSE), read_only=True)
+        # Without enable_external_access off, a connection could still read
+        # any file on disk, including the raw events with patient IDs.
+        con = duckdb.connect(
+            str(WAREHOUSE), read_only=True, config={"enable_external_access": False},
+        )
     except duckdb.IOException as e:
         # dbt holds a write lock on the file while run.py rebuilds it.
         if "lock" in str(e).lower():
