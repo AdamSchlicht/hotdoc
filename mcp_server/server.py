@@ -4,7 +4,7 @@
 Lets an agent query clinic_daily_metrics and booking_exceptions, and read the
 metric definitions, without touching the raw events. Runs over stdio:
 
-    mcp/.venv/bin/python mcp/server.py
+    mcp_server/.venv/bin/python mcp_server/server.py
 """
 import datetime as dt
 import re

@@ -2,9 +2,9 @@
   "mcpServers": {
     "clinic-metrics": {
       "type": "stdio",
-      "command": "mcp/.venv/bin/python",
+      "command": "mcp_server/.venv/bin/python",
       "args": [
-        "mcp/server.py"
+        "mcp_server/server.py"
       ],
       "env": {}
     }

@@ -20,19 +20,19 @@ The server has its own environment, kept apart from the dbt one. From the
 repo root:
 
 ```bash
-python3.12 -m venv mcp/.venv
-mcp/.venv/bin/pip install -r mcp/requirements.txt
+python3.12 -m venv mcp_server/.venv
+mcp_server/.venv/bin/pip install -r mcp_server/requirements.txt
 python run.py        # builds the warehouse the server reads
 ```
 
-`mcp/requirements.txt` pins the same DuckDB version as `requirements.txt`. An
+`mcp_server/requirements.txt` pins the same DuckDB version as `requirements.txt`. An
 older DuckDB can't always open a warehouse written by a newer one, so if you
 change one pin, change the other. A test checks they match.
 
 ## Tests
 
 ```bash
-mcp/.venv/bin/python -m pytest mcp
+mcp_server/.venv/bin/python -m pytest mcp_server
 ```
 
 The tests run against the real warehouse and `output/clinic_daily_metrics.csv`,

@@ -2,7 +2,7 @@
 
 Run from the repo root, after `python run.py`:
 
-    mcp/.venv/bin/python -m pytest mcp
+    mcp_server/.venv/bin/python -m pytest mcp_server
 
 Every expected value comes from the warehouse or output/clinic_daily_metrics.csv
 at test time, so the tests hold for any dataset the pipeline builds.
@@ -95,18 +95,13 @@ def sha256(path):
 
 # --- environment ---------------------------------------------------------------
 
-def test_mcp_resolves_to_the_installed_sdk_not_this_folder():
-    import mcp
-    assert "site-packages" in Path(mcp.__file__).parts
-
-
 def test_duckdb_pin_matches_the_pipeline():
     def pin(path):
         match = re.search(r"^duckdb==(\S+)", path.read_text(), re.MULTILINE)
         assert match, f"no duckdb pin in {path}"
         return match.group(1)
 
-    assert pin(ROOT / "mcp" / "requirements.txt") == pin(ROOT / "requirements.txt")
+    assert pin(ROOT / "mcp_server" / "requirements.txt") == pin(ROOT / "requirements.txt")
 
 
 @pytest.mark.anyio
