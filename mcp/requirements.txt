@@ -1,0 +1,6 @@
+# The MCP server's own environment (mcp/.venv), kept apart from the dbt one.
+mcp==2.3.0
+pytest==9.2.0
+# Must match requirements.txt: an older DuckDB can't always open a warehouse
+# written by a newer one. test_server.py checks the two pins agree.
+duckdb==2.0.1
