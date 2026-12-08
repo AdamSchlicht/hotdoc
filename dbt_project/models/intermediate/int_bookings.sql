@@ -29,7 +29,7 @@ final_appointment as (
 ),
 
 final_outcome as (
-    select booking_id, event_type as outcome
+    select booking_id, event_type as outcome, occurred_at as outcome_at
     from events
     where event_type in ('cancelled', 'arrived', 'no_show')
     qualify row_number() over (
@@ -75,7 +75,8 @@ bookings as (
         final_appointment.appointment_start_at,
         first_made.first_made_at,
         first_made.has_no_booked_time,
-        final_outcome.outcome
+        final_outcome.outcome,
+        final_outcome.outcome_at
     from first_made
     left join final_appointment on final_appointment.booking_id = first_made.booking_id
     left join final_outcome on final_outcome.booking_id = first_made.booking_id
@@ -98,8 +99,16 @@ select
     cast(timezone(timezone, appointment_start_at) as date) as appointment_date,
     first_made_at,
     outcome,
+    outcome_at,
     -- Elapsed time on the UTC timestamps, so a DST change doesn't add or remove an hour.
     (epoch(appointment_start_at) - epoch(first_made_at)) / 86400.0 as lead_time_days,
+    -- Under 24h of notice, including after the start, measured in elapsed UTC time
+    -- like lead time. An unknown time gives null, which coalesce counts as not late.
+    coalesce(
+        outcome = 'cancelled'
+            and epoch(appointment_start_at) - epoch(outcome_at) < 86400,
+        false
+    ) as is_late_cancellation,
     has_no_booked_time
         and appointment_start_at is not null
         and first_made_at is not null as is_lead_time_approximated,

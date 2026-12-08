@@ -15,6 +15,8 @@ models:
       - name: no_shows
       - name: no_show_rate
       - name: avg_lead_time_days
+      - name: late_cancellations
+        description: Added after the brief. Defined in NOTES.md.
 
 unit_tests:
   - name: clinic_daily_metrics_aggregates_bookings_per_clinic_and_date
