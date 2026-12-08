@@ -19,7 +19,7 @@ DATA = ROOT / "data"
 OUT = ROOT / "output" / "verify_metrics.csv"
 DBT_OUT = ROOT / "output" / "clinic_daily_metrics.csv"
 COLUMNS = ["clinic_id", "appointment_date", "total_bookings", "cancelled", "attended",
-           "no_shows", "no_show_rate", "avg_lead_time_days"]
+           "no_shows", "no_show_rate", "avg_lead_time_days", "late_cancellations"]
 OUTCOMES = {"cancelled", "arrived", "no_show"}
 APPOINTMENT_EVENTS = {"booked", "rescheduled"}
 
@@ -100,7 +100,7 @@ def compute():
     for e in dedupe(load_events()):
         by_booking[e["booking_id"]].append(e)
 
-    days = defaultdict(lambda: {"total": 0, "cancelled": 0, "arrived": 0, "no_show": 0, "leads": []})
+    days = defaultdict(lambda: {"total": 0, "cancelled": 0, "arrived": 0, "no_show": 0, "late": 0, "leads": []})
     excluded = defaultdict(int)
     approximated = 0
     for booking_id, events in by_booking.items():
@@ -128,7 +128,13 @@ def compute():
         day = days[(clinic, start.astimezone(zone).date().isoformat())]
         day["total"] += 1
         if outcomes:
-            day[outcomes[-1]["event_type"]] += 1
+            outcome = outcomes[-1]
+            day[outcome["event_type"]] += 1
+            # Late: under 24h of elapsed notice before the final start, including
+            # after it. An unknown cancellation time isn't counted as late.
+            if (outcome["event_type"] == "cancelled" and outcome["occurred_at"] is not None
+                    and (start - outcome["occurred_at"]).total_seconds() < 86400):
+                day["late"] += 1
         # Aware datetimes subtract as absolute elapsed time, so DST can't shift it.
         day["leads"].append((start - first_made).total_seconds() / 86400)
 
@@ -140,6 +146,7 @@ def compute():
             "cancelled": d["cancelled"], "attended": d["arrived"], "no_shows": d["no_show"],
             "no_show_rate": "" if seen == 0 else round(d["no_show"] / seen, 6),
             "avg_lead_time_days": round(sum(d["leads"]) / len(d["leads"]), 6),
+            "late_cancellations": d["late"],
         })
     print(f"bookings: {len(by_booking)}, excluded: {dict(excluded)}, approximated lead time: {approximated}")
     return rows
