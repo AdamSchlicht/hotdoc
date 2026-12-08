@@ -310,3 +310,53 @@ unit_tests:
       rows:
         - {booking_id: b25, appointment_start_at: "2026-03-10 02:00:00+00", first_made_at: null, lead_time_days: null, is_lead_time_approximated: false, exclusion_reason: no_first_made_time}
         - {booking_id: b26, appointment_start_at: "2026-03-10 02:00:00+00", first_made_at: null, lead_time_days: null, is_lead_time_approximated: false, exclusion_reason: unknown_timezone}
+
+  - name: int_bookings_flags_late_cancellations
+    description: >
+      A cancellation is late if it came less than 24 hours before the final
+      appointment start, including at or after the start. All appointments are
+      02:00 UTC on 10 Mar unless noted. b30 had 25h notice and b31 exactly 24h,
+      so neither is late. b32 had 23h59m and b33 cancelled an hour after the start,
+      so both are late. b34 was cancelled 30h before its original start but 10h
+      before the sooner time it was moved to, and the final start counts. b35 is
+      in Melbourne across the DST change on 5 Apr: 24.5h elapsed in UTC, though
+      only 23.5h on the wall clock, so it isn't late. b36's cancellation time
+      didn't parse, so it isn't counted as late. b37 arrived and b38 has no outcome.
+    model: int_bookings
+    given:
+      - input: ref('stg_clinics')
+        rows:
+          - {clinic_id: C1, timezone: Australia/Melbourne}
+          - {clinic_id: C2, timezone: Australia/Perth}
+      - input: ref('stg_booking_events')
+        rows:
+          - {event_id: e1,  booking_id: b30, clinic_id: C2, event_type: booked,      occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e2,  booking_id: b30, clinic_id: C2, event_type: cancelled,   occurred_at: "2026-03-09 01:00:00+00", ingested_at: "2026-03-09 01:01:00+00", appointment_start: null}
+          - {event_id: e3,  booking_id: b31, clinic_id: C2, event_type: booked,      occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e4,  booking_id: b31, clinic_id: C2, event_type: cancelled,   occurred_at: "2026-03-09 02:00:00+00", ingested_at: "2026-03-09 02:01:00+00", appointment_start: null}
+          - {event_id: e5,  booking_id: b32, clinic_id: C2, event_type: booked,      occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e6,  booking_id: b32, clinic_id: C2, event_type: cancelled,   occurred_at: "2026-03-09 02:01:00+00", ingested_at: "2026-03-09 02:02:00+00", appointment_start: null}
+          - {event_id: e7,  booking_id: b33, clinic_id: C2, event_type: booked,      occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e8,  booking_id: b33, clinic_id: C2, event_type: cancelled,   occurred_at: "2026-03-10 03:00:00+00", ingested_at: "2026-03-10 03:01:00+00", appointment_start: null}
+          - {event_id: e9,  booking_id: b34, clinic_id: C2, event_type: booked,      occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-11 02:00:00+00"}
+          - {event_id: e10, booking_id: b34, clinic_id: C2, event_type: rescheduled, occurred_at: "2026-03-09 00:00:00+00", ingested_at: "2026-03-09 00:01:00+00", appointment_start: "2026-03-10 06:00:00+00"}
+          - {event_id: e11, booking_id: b34, clinic_id: C2, event_type: cancelled,   occurred_at: "2026-03-09 20:00:00+00", ingested_at: "2026-03-09 20:01:00+00", appointment_start: null}
+          # Melbourne: cancelled 10:30 AEDT on 4 Apr, appointment 10:00 AEST on 5 Apr
+          - {event_id: e12, booking_id: b35, clinic_id: C1, event_type: booked,      occurred_at: "2026-03-20 00:00:00+00", ingested_at: "2026-03-20 00:01:00+00", appointment_start: "2026-04-05 00:00:00+00"}
+          - {event_id: e13, booking_id: b35, clinic_id: C1, event_type: cancelled,   occurred_at: "2026-04-03 23:30:00+00", ingested_at: "2026-04-03 23:31:00+00", appointment_start: null}
+          - {event_id: e14, booking_id: b36, clinic_id: C2, event_type: booked,      occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e15, booking_id: b36, clinic_id: C2, event_type: cancelled,   occurred_at: null,                     ingested_at: "2026-03-10 01:01:00+00", appointment_start: null}
+          - {event_id: e16, booking_id: b37, clinic_id: C2, event_type: booked,      occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+          - {event_id: e17, booking_id: b37, clinic_id: C2, event_type: arrived,     occurred_at: "2026-03-10 01:00:00+00", ingested_at: "2026-03-10 01:01:00+00", appointment_start: null}
+          - {event_id: e18, booking_id: b38, clinic_id: C2, event_type: booked,      occurred_at: "2026-03-01 02:00:00+00", ingested_at: "2026-03-01 02:01:00+00", appointment_start: "2026-03-10 02:00:00+00"}
+    expect:
+      rows:
+        - {booking_id: b30, outcome: cancelled, is_late_cancellation: false}
+        - {booking_id: b31, outcome: cancelled, is_late_cancellation: false}
+        - {booking_id: b32, outcome: cancelled, is_late_cancellation: true}
+        - {booking_id: b33, outcome: cancelled, is_late_cancellation: true}
+        - {booking_id: b34, outcome: cancelled, is_late_cancellation: true}
+        - {booking_id: b35, outcome: cancelled, is_late_cancellation: false}
+        - {booking_id: b36, outcome: cancelled, is_late_cancellation: false}
+        - {booking_id: b37, outcome: arrived,   is_late_cancellation: false}
+        - {booking_id: b38, outcome: null,      is_late_cancellation: false}

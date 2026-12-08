@@ -27,16 +27,27 @@ I ran it as a small version of a spec, test, build, verify loop, with me making 
 
 **The hook changed during the session.** It first fired during planning, before my first commit. The agent recognised the failure as expected and didn't write code to get past it as I specified in `CLAUDE.md`. I changed the hook to run only when build files change. Later the agent found another gap. Committing red tests meant nothing was uncommitted, so the hook skipped a broken build. The hook now records the last green run and checks whenever the code moves past it.
 
+## Columns added after the brief
+
+README.md is the original brief and stays unchanged. These columns come after it, in this order, and are part of the spec in the same way.
+
+| Column | Definition |
+| --- | --- |
+| `late_cancellations` | How many of the `cancelled` bookings were cancelled less than 24 hours before their appointment start, including at or after the start. See "Late cancellations" below. |
+
+`check_output.py` expects these columns too, and checks that `late_cancellations` is a whole number no greater than `cancelled`.
+
 ## Judgement calls and assumptions
 
-The full profiling is in `docs/profiling.md`. These rules, together with the column definitions in README.md, are the spec the model and the tests are built from.
+The full profiling is in `docs/profiling.md`. These rules, together with the column definitions in README.md and in "Columns added after the brief" above, are the spec the model and the tests are built from.
 
 - **Re-delivered events.** The feed sometimes sends an event twice. The copies have different `event_id` and `ingested_at` values but are otherwise identical. Events with the same `booking_id`, `event_type`, `occurred_at` and `appointment_start` count as one event, and I keep the copy ingested first. `appointment_start` is always empty on outcome events, so two empty values count as a match. (This dataset has 166 such pairs, including 58 `arrived`, 11 `cancelled` and 4 `no_show`.)
 - **Event order.** Events are ordered by `occurred_at`, the time the thing actually happened. Ties are broken by `ingested_at`, then `event_id`. I don't order by `ingested_at` because some events arrive days or weeks late, and that would let an old reschedule override a newer one. (484 bookings here would end up on a different appointment.) An unparseable time sorts last, so an event whose `occurred_at` doesn't parse can't beat one that does. If it's the only candidate, for example a booking's only `booked` event, it's still used.
 - **Which date a booking lands on.** A booking's appointment is the `appointment_start` on its latest `booked` or `rescheduled` event. That UTC time is converted to the clinic's IANA timezone, and the local calendar date is `appointment_date`. Using the IANA zone handles daylight saving: Melbourne and Adelaide leave DST inside the date range.
 - **Bookings with no outcome.** Not every booking has a final `cancelled`, `arrived` or `no_show` event yet. These still count in `total_bookings` but in none of the three outcome columns, so `cancelled + attended + no_shows` can be less than `total_bookings`.
 - **Outcome.** A booking's outcome is its latest `cancelled`, `arrived` or `no_show` event. This dataset never has more than one per booking, but the rule decides if another dataset does.
-- **Late cancellations.** A booking cancelled at or after its appointment start still counts as `cancelled`, not as a no-show. (171 here, up to 3 hours after the start.) See the open question below.
+- **Cancellations after the start.** A booking cancelled at or after its appointment start still counts as `cancelled`, not as a no-show. (171 here, up to 3 hours after the start.) It also counts as a late cancellation. See the open question below.
+- **Late cancellations.** A cancelled booking is late if its cancellation came less than 24 hours before its appointment start. That includes cancellations at or after the start. The start is the final one, the same one that sets `appointment_date`, so a booking rescheduled to a sooner time is judged against the new time. The cancellation time is the `occurred_at` of the booking's outcome event, and only a booking whose outcome is `cancelled` can be late. The 24 hours is elapsed time on the UTC timestamps, like lead time, so a daylight-saving change doesn't move the line. Exactly 24 hours before is not late. If the cancellation time or the appointment start is unknown, the booking isn't counted as late, and a warn-level test reports it. (898 of the 2,109 cancellations in the raw data had less than 24 hours' notice, 171 of them at or after the start, before C999's exclusion.)
 - **Unknown timezones.** A booking needs its clinic's timezone to get a local date. If the timezone is unknown, the booking is left out of the mart. Unknown covers four cases: a blank `clinic_id`, a `clinic_id` that isn't in clinics.csv, a clinic with an empty timezone, and a timezone that doesn't match a name in DuckDB's IANA timezone list. All four are treated the same way. (One clinic here, `C999`, with 48 bookings, isn't in clinics.csv.)
 - **Timezone spelling.** A clinic's timezone is matched against DuckDB's IANA list ignoring case and surrounding whitespace, and the correctly cased name from the list is used. So ` australia/perth ` becomes `Australia/Perth`. No two names on the list differ only by case, so the match is never ambiguous. A warn-level test reports clinics whose timezone needed correcting, so the source data can be fixed. DuckDB's list also includes 40 legacy three-letter aliases, such as `AET`. These are accepted as they are. Python's tz database doesn't have them, so the verify scripts would treat such a clinic as unknown and disagree with the model. None of the current data uses one.
 - **Duplicate clinics.** If a `clinic_id` appears more than once in clinics.csv, it counts as one clinic, so its bookings aren't double-counted. If the copies disagree on timezone, it's treated as an unknown timezone and its bookings are excluded, because there's no way to know which is right. Timezones are compared after correcting their spelling (see above), so `australia/perth` and `Australia/Perth` agree. A name that isn't on the list does count as a disagreement with a valid one. An empty timezone on one copy doesn't: the copy that has one is used. A warn-level test on the raw file reports duplicate `clinic_id`s.
@@ -55,7 +66,7 @@ The full profiling is in `docs/profiling.md`. These rules, together with the col
 
 ### Open questions for the product team
 
-- **Late cancellations.** Should a cancellation made at or after the appointment start count as a cancellation or as a no-show? I've counted it as `cancelled`, as the event says. If product treats very late cancellations as no-shows, that changes both `cancelled` and `no_show_rate`.
+- **Cancellations after the start.** Should a cancellation made at or after the appointment start count as a cancellation or as a no-show? I've counted it as `cancelled`, as the event says. If product treats very late cancellations as no-shows, that changes both `cancelled` and `no_show_rate`.
 
 ## Where the AI got it wrong, and how I caught it
 

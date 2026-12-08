@@ -11,8 +11,8 @@ from pathlib import Path
 
 OUTPUT = Path(__file__).resolve().parent / "output" / "clinic_daily_metrics.csv"
 COLUMNS = ["clinic_id", "appointment_date", "total_bookings", "cancelled", "attended",
-           "no_shows", "no_show_rate", "avg_lead_time_days"]
-INT_COLUMNS = ["total_bookings", "cancelled", "attended", "no_shows"]
+           "no_shows", "no_show_rate", "avg_lead_time_days", "late_cancellations"]
+INT_COLUMNS = ["total_bookings", "cancelled", "attended", "no_shows", "late_cancellations"]
 
 
 def main() -> int:
@@ -54,6 +54,9 @@ def main() -> int:
                 if int(float(r["cancelled"])) + int(float(r["attended"])) + int(float(r["no_shows"]))
                 > int(float(r["total_bookings"]))]
         check(not over, "cancelled + attended + no_shows <= total_bookings")
+        late_over = [r for r in rows
+                     if int(float(r["late_cancellations"])) > int(float(r["cancelled"]))]
+        check(not late_over, "late_cancellations <= cancelled")
 
     bad_rates = [r["no_show_rate"] for r in rows if r["no_show_rate"] not in ("", None)
                  and not (_is_float(r["no_show_rate"]) and 0 <= float(r["no_show_rate"]) <= 1)]

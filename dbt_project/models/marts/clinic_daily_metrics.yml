@@ -50,3 +50,23 @@ unit_tests:
         - {clinic_id: C1, appointment_date: "2026-03-11", total_bookings: 2, cancelled: 1, attended: 0, no_shows: 0, no_show_rate: null,   avg_lead_time_days: 0.75}
         - {clinic_id: C2, appointment_date: "2026-03-10", total_bookings: 3, cancelled: 0, attended: 0, no_shows: 3, no_show_rate: 1.0,    avg_lead_time_days: 1.67}
         - {clinic_id: C2, appointment_date: "2026-03-11", total_bookings: 2, cancelled: 0, attended: 2, no_shows: 0, no_show_rate: 0.0,    avg_lead_time_days: 2.0}
+
+  - name: clinic_daily_metrics_counts_late_cancellations
+    description: >
+      late_cancellations counts the cancelled bookings flagged late. C1 on 10 Mar
+      has one late and one not-late cancellation, so cancelled is 2 and
+      late_cancellations is 1. C1 on 11 Mar has none, which shows as 0, not blank.
+      b25 is a late cancellation flagged for exclusion, so it isn't counted anywhere.
+    model: clinic_daily_metrics
+    given:
+      - input: ref('int_bookings')
+        rows:
+          - {booking_id: b21, clinic_id: C1, appointment_date: "2026-03-10", outcome: cancelled, is_late_cancellation: true,  lead_time_days: 1.0}
+          - {booking_id: b22, clinic_id: C1, appointment_date: "2026-03-10", outcome: cancelled, is_late_cancellation: false, lead_time_days: 1.0}
+          - {booking_id: b23, clinic_id: C1, appointment_date: "2026-03-10", outcome: arrived,   is_late_cancellation: false, lead_time_days: 1.0}
+          - {booking_id: b24, clinic_id: C1, appointment_date: "2026-03-11", outcome: arrived,   is_late_cancellation: false, lead_time_days: 1.0}
+          - {booking_id: b25, clinic_id: C3, appointment_date: null,         outcome: cancelled, is_late_cancellation: true,  lead_time_days: 1.0, exclusion_reason: unknown_timezone}
+    expect:
+      rows:
+        - {clinic_id: C1, appointment_date: "2026-03-10", total_bookings: 3, cancelled: 2, late_cancellations: 1}
+        - {clinic_id: C1, appointment_date: "2026-03-11", total_bookings: 1, cancelled: 0, late_cancellations: 0}
