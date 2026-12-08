@@ -1,5 +1,5 @@
 import csv, os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, available_timezones
 from collections import defaultdict
 
@@ -56,7 +56,7 @@ bk = defaultdict(list)
 for e in seen.values():
     bk[e[0]].append(e)
 
-agg = defaultdict(lambda: dict(t=0, c=0, a=0, n=0, lead=0.0))
+agg = defaultdict(lambda: dict(t=0, c=0, a=0, n=0, lead=0.0, late=0))
 for b, evs in bk.items():
     evs.sort(key=lambda e: (*nf(e[2]), *nf(e[4]), e[5]))
     appts = [e for e in evs if e[1] in ("booked", "rescheduled")]
@@ -81,15 +81,22 @@ for b, evs in bk.items():
     if outs:
         o = outs[-1][1]
         g[{"cancelled": "c", "arrived": "a", "no_show": "n"}[o]] += 1
+        # late: outcome is cancelled, and it came < 24h (elapsed UTC) before the final
+        # appointment start, including at/after the start; exactly 24h is not late.
+        # An unknown cancellation time means not late (last[3] is known here).
+        if o == "cancelled" and outs[-1][2] is not None \
+                and last[3] - outs[-1][2] < timedelta(hours=24):
+            g["late"] += 1
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, "w", newline="") as f:
     w = csv.writer(f)
     w.writerow(["clinic_id", "appointment_date", "total_bookings", "cancelled", "attended",
-                "no_shows", "no_show_rate", "avg_lead_time_days"])
+                "no_shows", "no_show_rate", "avg_lead_time_days", "late_cancellations"])
     for (c, d) in sorted(agg):
         g = agg[(c, d)]
         den = g["a"] + g["n"]
         rate = "" if den == 0 else round(g["n"] / den, 4)
-        w.writerow([c, d, g["t"], g["c"], g["a"], g["n"], rate, round(g["lead"] / g["t"], 2)])
+        w.writerow([c, d, g["t"], g["c"], g["a"], g["n"], rate, round(g["lead"] / g["t"], 2), g["late"]])
 print("rows", len(agg))
+print({k: sum(g[k] for g in agg.values()) for k in ("t", "c", "a", "n", "late")})
