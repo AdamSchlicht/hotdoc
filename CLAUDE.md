@@ -22,7 +22,8 @@ per appointment date. Column definitions are in README.md.
    changing the model, and show me the expected output before running it.
 5. Make the smallest change that makes the tests pass.
 6. Never weaken, delete or edit a test to make it pass without asking me.
-7. After every change, run `python run.py` and `python check_output.py`.
+7. After every change, run `python run.py` and `python check_output.py`
+   (use `.venv/bin/python`; the venv isn't activated in Claude's shell).
    Don't say you're done until both pass (a hook enforces this).
 8. After any model change, run /verify-metrics.
 
